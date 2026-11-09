@@ -2029,6 +2029,7 @@ class ProbeEddy:
     cmd_CALIBRATE_THRESHOLD_help = (
         "Automatically find the optimal tap threshold by testing ascending values. "
         "Parameters: START (initial threshold), MAX (maximum threshold), "
+        "STEP (fixed step between tested thresholds; default adaptive), "
         "MODE (butter/wma), SPEED (tap speed), VERIFICATION_SAMPLES (number of verification taps)."
     )
 
@@ -2050,6 +2051,9 @@ class ProbeEddy:
 
         threshold_start = gcmd.get_float("START", default_start, above=0.0)
         threshold_max = gcmd.get_float("MAX", default_max, above=threshold_start)
+        # STEP: fixed increment between tested thresholds. Omitted or 0 keeps
+        # the adaptive step (10-20% of the current threshold, clamped 10..500).
+        threshold_step = gcmd.get_float("STEP", 0.0, minval=0.0)
         tap_speed = gcmd.get_float("SPEED", self.params.tap_speed, above=0.0)
         screening_samples = gcmd.get_int("SCREENING_SAMPLES", 5, minval=3)
         verification_samples = gcmd.get_int("VERIFICATION_SAMPLES", 5, minval=3, maxval=20)
@@ -2062,6 +2066,7 @@ class ProbeEddy:
                 mode=mode,
                 threshold_start=threshold_start,
                 threshold_max=threshold_max,
+                threshold_step=threshold_step,
                 tap_speed=tap_speed,
                 screening_samples=screening_samples,
                 verification_samples=verification_samples,
@@ -2274,18 +2279,27 @@ class ProbeEddy:
         screening_samples: int,
         verification_samples: int,
         req_range: float,
+        threshold_step: float = 0.0,
     ) -> Optional[Tuple[float, float, float]]:
         """
         Ascending threshold search with screening + verification phases.
+        threshold_step > 0 uses that fixed increment; otherwise the step is
+        adaptive (see _calculate_threshold_step).
         Returns (threshold, verify_range, verify_median) or None.
         """
         self._sensor.set_drive_current(self._tap_drive_current)
 
         threshold = threshold_start
+        step_desc = f"fixed step {threshold_step:.0f}" if threshold_step > 0 else "adaptive step"
         self._log_msg(
             f"Starting threshold calibration: {mode} mode, "
-            f"range {threshold_start:.0f} to {threshold_max:.0f}"
+            f"range {threshold_start:.0f} to {threshold_max:.0f}, {step_desc}"
         )
+
+        def next_step(range_value):
+            if threshold_step > 0:
+                return threshold_step
+            return self._calculate_threshold_step(threshold, range_value, req_range)
 
         while threshold <= threshold_max:
             self._log_msg(f"Testing threshold {threshold:.0f}...")
@@ -2300,7 +2314,7 @@ class ProbeEddy:
             )
 
             if not passed:
-                step = self._calculate_threshold_step(threshold, best_range, req_range)
+                step = next_step(best_range)
                 self._log_msg(f"  Screening failed (range: {best_range if best_range else 'N/A'}), stepping by {step:.0f}")
                 threshold += step
                 continue
@@ -2319,7 +2333,7 @@ class ProbeEddy:
                 self._log_msg(f"  Verification passed! Threshold {threshold:.0f} is reliable.")
                 return (threshold, v_range, v_median)
 
-            step = self._calculate_threshold_step(threshold, v_range, req_range)
+            step = next_step(v_range)
             self._log_msg(f"  Verification failed (range: {v_range:.4f}), stepping by {step:.0f}")
             threshold += step
 

@@ -716,8 +716,8 @@ Once calibrated, the correction is applied automatically during bed mesh scannin
 Performs an ascending search to find the optimal tap threshold automatically:
 
 ```
-PROBE_EDDY_NG_CALIBRATE_THRESHOLD [MODE=butter] [START=50] [MAX=2000] [SPEED=3.0]
-    [SCREENING_SAMPLES=5] [VERIFICATION_SAMPLES=10] [SAMPLE_RANGE=0.010]
+PROBE_EDDY_NG_CALIBRATE_THRESHOLD [MODE=butter] [START=50] [MAX=2000] [STEP=0] [SPEED=3.0]
+    [SCREENING_SAMPLES=5] [VERIFICATION_SAMPLES=5] [SAMPLE_RANGE=0.050]
 ```
 
 | Parameter | Default (butter) | Default (wma) | Description |
@@ -725,12 +725,13 @@ PROBE_EDDY_NG_CALIBRATE_THRESHOLD [MODE=butter] [START=50] [MAX=2000] [SPEED=3.0
 | `MODE` | `butter` | - | Detection mode |
 | `START` | `50` | `200` | Starting threshold |
 | `MAX` | `2000` | `10000` | Maximum threshold to test |
+| `STEP` | `0` | `0` | Fixed increment between tested thresholds; 0 = adaptive |
 | `SPEED` | `3.0` | `3.0` | Tap speed (mm/s) |
 | `SCREENING_SAMPLES` | `5` | `5` | Quick screening taps per threshold |
-| `VERIFICATION_SAMPLES` | `10` | `10` | Full verification taps |
-| `SAMPLE_RANGE` | `0.010` | `0.010` | Required Z range (mm) |
+| `VERIFICATION_SAMPLES` | `5` | `5` | Full verification taps (3-20) |
+| `SAMPLE_RANGE` | `0.050` | `0.050` | Required Z range (mm) |
 
-Tests thresholds with adaptive step sizes. Each threshold goes through screening, then full verification. The first passing threshold is saved. Run `SAVE_CONFIG` afterwards.
+Tests thresholds in ascending order. Without `STEP` the step is adaptive: 20% of the current threshold while far from the target range, 10% once close, clamped to 10..500. With `STEP` every increment is that fixed value. Each threshold goes through screening, then full verification. The first passing threshold is saved. Run `SAVE_CONFIG` afterwards.
 
 #### PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT
 
@@ -893,7 +894,7 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 |------|-------|-------------|------|
 | 1/7 | `EDDYNG_CAL_SETUP` | Initial setup (manual Z positioning) | ~2 min |
 | 2/7 | `EDDYNG_CAL_OPTIMIZE_DC` | Optimize drive current | ~2 min |
-| 3/7 | `EDDYNG_CAL_THRESHOLD` | Calibrate tap threshold | ~2 min |
+| 3/7 | `EDDYNG_CAL_THRESHOLD` | Calibrate tap threshold (mode, range and step configurable) | ~2 min |
 | 4/7 | `EDDYNG_CAL_VERIFY` | Verify homing, tap, accuracy | ~1 min |
 
 **Advanced calibration (optional, for best accuracy):**
@@ -914,6 +915,12 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 # "QUAD_GANTRY_LEVEL" for Voron 2.4, "Z_TILT_ADJUST" for Trident, "" for none
 variable_level_command: "QUAD_GANTRY_LEVEL"
 
+# Tap threshold search (Step 3) -- ""/0 = eddy-ng defaults
+variable_threshold_mode: ""     # butter or wma ("" = tap_mode from [probe_eddy_ng])
+variable_threshold_start: 0     # First threshold to test (0 = 50 butter / 200 wma)
+variable_threshold_max: 0       # Last threshold to test (0 = 2000 butter / 10000 wma)
+variable_threshold_step: 0      # Fixed step between thresholds (0 = adaptive)
+
 # Temperature Compensation (Step 5)
 variable_bed_temp: 110          # Bed temperature
 variable_min_temp: 40           # Min sensor temp to measure
@@ -927,7 +934,7 @@ variable_twist_bed_temp: 60     # Bed temp (0 = cold)
 variable_twist_hotend_temp: 150 # Hotend temp (0 = cold)
 ```
 
-You can always override individual values per call, e.g. `EDDYNG_CAL_TEMP BED_TEMP=110 HOTEND_FAN=1`. Run `_EDDY_NG_SETTINGS` to display the current defaults.
+You can always override individual values per call, e.g. `EDDYNG_CAL_TEMP BED_TEMP=110 HOTEND_FAN=1` or `EDDYNG_CAL_THRESHOLD START=100 MAX=800 STEP=50`. Run `_EDDY_NG_SETTINGS` to display the current defaults.
 
 #### Option B: Automatic Script (via SSH)
 
