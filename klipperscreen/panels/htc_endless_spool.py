@@ -253,5 +253,4 @@ class Panel(ScreenPanel):
     def activate(self):
         self._fetch_htc_status()
         self._rebuild_ui()
-        self._screen._ws.klippy.object_subscription(
-            {"happy_toolchanger": None})
+        # Live-Updates abonniert klipperscreen/hook/htc_ks_hook.py

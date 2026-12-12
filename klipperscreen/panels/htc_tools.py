@@ -14,6 +14,7 @@ class Panel(ScreenPanel):
         title = title or "HTC Tools"
         super().__init__(screen, title)
         self.htc_data = {}
+        self.sensor_states = []
         self.spools_cache = []
         self.tool_buttons = {}
         self.num_tools = 0
@@ -24,10 +25,12 @@ class Panel(ScreenPanel):
 
     def _fetch_htc_status(self):
         result = self._screen.apiclient.send_request(
-            "printer/objects/query?happy_toolchanger")
+            "printer/objects/query?happy_toolchanger&htc_sensor_manager")
         if result and "status" in result:
             self.htc_data = result["status"].get("happy_toolchanger", {})
             self.num_tools = self.htc_data.get("num_tools", 0)
+            self.sensor_states = result["status"].get(
+                "htc_sensor_manager", {}).get("sensor_states", [])
 
     def _fetch_spools(self):
         result = self._screen.apiclient.post_request(
@@ -86,6 +89,14 @@ class Panel(ScreenPanel):
                 lines.append(f"<small>{material}</small>")
         else:
             lines.append("<small>Keine Spule</small>")
+
+        # Filamentsensor am Gate: 1 = Filament da, 0 = leer, -1 = kein Sensor
+        sensor = (self.sensor_states[gate]
+                  if gate < len(self.sensor_states) else -1)
+        if sensor == 1:
+            lines.append('<span foreground="#4CAF50">● geladen</span>')
+        elif sensor == 0:
+            lines.append('<span foreground="#EF5350">○ kein Filament</span>')
 
         if gate != tool_idx:
             lines.append(f"<small>Gate {gate}</small>")
@@ -318,8 +329,12 @@ class Panel(ScreenPanel):
 
     def process_update(self, action, data):
         if action == "notify_status_update":
+            sensors = data.get("htc_sensor_manager", {})
+            if "sensor_states" in sensors:
+                self.sensor_states = sensors["sensor_states"]
             if "happy_toolchanger" in data:
                 self.htc_data.update(data["happy_toolchanger"])
+            if "happy_toolchanger" in data or "sensor_states" in sensors:
                 self._refresh_tool_buttons()
 
     def _refresh_tool_buttons(self):
@@ -339,5 +354,4 @@ class Panel(ScreenPanel):
     def activate(self):
         self._fetch_htc_status()
         self._refresh_tool_buttons()
-        self._screen._ws.klippy.object_subscription(
-            {"happy_toolchanger": None})
+        # Live-Updates abonniert klipperscreen/hook/htc_ks_hook.py

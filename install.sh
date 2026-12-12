@@ -382,6 +382,14 @@ if [ -n "$PRINTER" ]; then
       echo "  Linked panel: ${panel_name}"
     done
   fi
+  # Filament status on the KlipperScreen home page: a .pth in its venv loads the
+  # hook, so KlipperScreen's own git checkout stays clean
+  for site_dir in "${HOME}"/.KlipperScreen-env/lib/python3*/site-packages; do
+    [ -d "$site_dir" ] || continue
+    printf '%s\n' "${INSTALL_DIR}/klipperscreen/hook" "import htc_ks_hook" \
+      > "${site_dir}/htc_klipperscreen.pth"
+    echo "  Installed KlipperScreen hook: ${site_dir}/htc_klipperscreen.pth"
+  done
 else
   echo "--- 10. Skipping KlipperScreen config (no --printer specified) ---"
 fi
