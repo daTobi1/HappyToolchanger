@@ -35,7 +35,7 @@ i2c_bus: i2c0f
 # Assistent schreibt geaenderte Werte hierher zurueck.
 park_x: 125.0
 park_y: 130.0
-park_z: 60
+park_z: 60.0
 search_span: 30
 holder_top_z: 53
 min_gap: 0.2

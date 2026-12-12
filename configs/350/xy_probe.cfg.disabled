@@ -8,7 +8,7 @@
 # Immer den by-id-Pfad eintragen, nie /dev/ttyACM0 -- der wandert, sobald
 # ein anderes USB-Geraet frueher erkannt wird.
 [mcu xyprobe]
-serial: /dev/serial/by-id/HIER_EINTRAGEN
+serial: /dev/serial/by-id/usb-Klipper_rp2040_504434041088E21C-if00
 restart_method: command
 
 # Beide Temperaturen nach der offiziellen BTT-Vorlage. Die Spulentemperatur
@@ -33,9 +33,9 @@ i2c_bus: i2c0f
 # park_x/park_y weglassen = Bettmitte aus den Achsgrenzen. park_z ist die
 # Freihoehe zum Unterschieben und die Fahrhoehe aller Verfahrwege. Der
 # Assistent schreibt geaenderte Werte hierher zurueck.
-#park_x: 125
-#park_y: 125
-park_z: 60
+park_x: 175.0
+park_y: 175.0
+park_z: 60.0
 search_span: 30
 holder_top_z: 53
 min_gap: 0.2
