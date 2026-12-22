@@ -30,7 +30,7 @@ eddy-ng adds accurate Z-offset setting by physically making contact with the bui
   - [Eddy Duo via CAN Bus](#eddy-duo-via-can-bus)
   - [Cartographer via CAN Bus](#cartographer-via-can-bus)
   - [Advanced: Multi-Pass Mesh with Spiral Path](#advanced-multi-pass-mesh-with-spiral-path)
-  - [Advanced: Temperature Compensation + Backlash](#advanced-temperature-compensation--backlash)
+  - [Advanced: Temperature Compensation](#advanced-temperature-compensation)
 - [GCode Commands](#gcode-commands)
   - [Calibration](#calibration)
   - [Probing](#probing)
@@ -82,7 +82,7 @@ eddy-ng adds accurate Z-offset setting by physically making contact with the bui
 - **Named calibration models** -- save/load/switch calibrations for different build plates
 - **Advanced mesh path algorithms** -- snake, alternating snake, spiral, random traversal
 - **Multi-pass mesh scanning** -- multiple passes with median averaging for higher accuracy
-- **Z-axis backlash estimation** -- statistical measurement with Welch's t-test
+- **Z-axis backlash estimation** -- statistical measurement with Welch's t-test (diagnosis only)
 - **Alpha-beta tracking filter** -- recursive smoothing of height measurements
 - **Axis twist compensation** -- measures coil against nozzle and corrects coil readings only
 - **Data streaming with CSV export** -- session-based raw data capture for analysis
@@ -411,11 +411,6 @@ y_offset: -22.0
 #calibration_z_max: 15.0    # Max Z height during calibration (mm)
 #calibration_points: 150    # Number of calibration sample points
 
-# ── Backlash Compensation ─────────────────────────────────────────
-# Z-axis backlash compensation (mm). Use PROBE_EDDY_NG_ESTIMATE_BACKLASH
-# to measure automatically.
-#z_backlash: 0.0
-
 # ── Alpha-Beta Filter ─────────────────────────────────────────────
 # Recursive tracking filter for smoothing height measurements.
 # alpha: position smoothing (0.0 = no filter, 1.0 = no smoothing)
@@ -581,7 +576,7 @@ filter_alpha: 0.6
 filter_beta: 1e-5
 ```
 
-### Advanced: Temperature Compensation + Backlash
+### Advanced: Temperature Compensation
 
 For environments with large temperature swings:
 
@@ -592,9 +587,6 @@ i2c_mcu: eddy_duo
 i2c_bus: i2c0e
 x_offset: -38.0
 y_offset: -22.0
-
-# Backlash compensation (measured with PROBE_EDDY_NG_ESTIMATE_BACKLASH)
-z_backlash: 0.015
 
 # Temperature compensation is auto-saved after running
 # PROBE_EDDY_NG_TEMPERATURE_CALIBRATE
@@ -646,6 +638,7 @@ On a toolchanger all calibration steps refuse to run unless the tool with the ed
 | `PROBE_EDDY_NG_SETUP` | Interactive first-time setup wizard |
 | `PROBE_EDDY_NG_CALIBRATE` | Calibrate frequency-to-height mapping |
 | `PROBE_EDDY_NG_CALIBRATE_THRESHOLD` | Auto-find optimal tap threshold |
+| `PROBE_EDDY_NG_VERIFY` | Check tap and coil repeatability, ends with PASSED or FAILED |
 | `PROBE_EDDY_NG_CALIBRATION_STATUS` | Display calibration information |
 | `PROBE_EDDY_NG_CLEAR_CALIBRATION` | Clear all calibration data |
 | `PROBE_EDDY_NG_TEST_DRIVE_CURRENT` | Test a specific drive current |
@@ -698,7 +691,8 @@ Performs an ascending search to find the optimal tap threshold automatically:
 
 ```
 PROBE_EDDY_NG_CALIBRATE_THRESHOLD [MODE=butter] [START=50] [MAX=2000] [STEP=0] [SPEED=3.0]
-    [SCREENING_SAMPLES=5] [VERIFICATION_SAMPLES=5] [SAMPLE_RANGE=0.050]
+    [SCREENING_SAMPLES=5] [VERIFICATION_SAMPLES=5] [SAMPLE_RANGE=0.025]
+    [RESERVE=10] [PREP=<macro>]
 ```
 
 | Parameter | Default (butter) | Default (wma) | Description |
@@ -710,9 +704,11 @@ PROBE_EDDY_NG_CALIBRATE_THRESHOLD [MODE=butter] [START=50] [MAX=2000] [STEP=0] [
 | `SPEED` | `3.0` | `3.0` | Tap speed (mm/s) |
 | `SCREENING_SAMPLES` | `5` | `5` | Quick screening taps per threshold |
 | `VERIFICATION_SAMPLES` | `5` | `5` | Full verification taps (3-20) |
-| `SAMPLE_RANGE` | `0.050` | `0.050` | Required Z range (mm) |
+| `SAMPLE_RANGE` | `0.025` | `0.025` | Allowed spread of the taps (mm) |
+| `RESERVE` | `10` | `10` | Percent added on top of the first good threshold; 0 = off |
+| `PREP` | - | - | Macro run before the taps to clean and heat the nozzle; it must end where it started in X/Y. The hotend is switched off afterwards |
 
-Tests thresholds in ascending order. Without `STEP` the step is adaptive: 20% of the current threshold while far from the target range, 10% once close, clamped to 10..500. With `STEP` every increment is that fixed value. Each threshold goes through screening, then full verification. The first passing threshold is saved. Run `SAVE_CONFIG` afterwards.
+Tests thresholds in ascending order. Without `STEP` the step is adaptive: 20% of the current threshold while far from the target range, 10% once close, clamped to 10..500. With `STEP` every increment is that fixed value. Each threshold goes through screening, then full verification: all but one of the `VERIFICATION_SAMPLES` taps must agree within `SAMPLE_RANGE`, and at most one tap may fail. The first threshold that passes sits at the edge of triggering early, so a value `RESERVE` percent higher is verified as well and that one is saved. If nothing passes, nothing is saved and the closest miss is reported. Run `SAVE_CONFIG` afterwards.
 
 #### PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT
 
@@ -720,7 +716,7 @@ Tests all drive currents and selects the optimal one for homing and tap:
 
 ```
 PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT [START_DC=1] [END_DC=31] [TAP_VERIFY=5]
-    [TOP_CANDIDATES=3] [MODE=butter] [SAVE=1] [DEBUG=0]
+    [TOP_CANDIDATES=3] [MODE=butter] [SAVE=1] [DEBUG=0] [PREP=<macro>]
 ```
 
 | Parameter | Default | Description |
@@ -732,6 +728,7 @@ PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT [START_DC=1] [END_DC=31] [TAP_VERIFY=5]
 | `MODE` | `butter` | Tap mode for verification |
 | `SAVE` | `1` | Auto-save results |
 | `DEBUG` | `0` | Write debug files |
+| `PREP` | - | Macro run between phase 1 and 2 to clean and heat the nozzle |
 
 **Phase 1 -- Calibration sweep:** Full Z sweep per DC, scored on RMSE, frequency spread, height range.
 
@@ -770,7 +767,7 @@ Once calibrated, temperature compensation is applied automatically to all probe 
 Measures Z-axis backlash by probing from both directions and applying Welch's t-test:
 
 ```
-PROBE_EDDY_NG_ESTIMATE_BACKLASH [ITERATIONS=10] [DELTA=0.5] [SPEED=3.0] [CALIBRATE=0]
+PROBE_EDDY_NG_ESTIMATE_BACKLASH [ITERATIONS=10] [DELTA=0.5] [SPEED=3.0]
 ```
 
 | Parameter | Default | Description |
@@ -778,7 +775,6 @@ PROBE_EDDY_NG_ESTIMATE_BACKLASH [ITERATIONS=10] [DELTA=0.5] [SPEED=3.0] [CALIBRA
 | `ITERATIONS` | `10` | Number of measurement pairs (up+down) |
 | `DELTA` | `0.5` | Distance to travel in each direction (mm) |
 | `SPEED` | `3.0` | Measurement speed (mm/s) |
-| `CALIBRATE` | `0` | Set to 1 to auto-save `z_backlash` if significant |
 
 Reports:
 - Mean height from above vs. from below
@@ -786,7 +782,7 @@ Reports:
 - t-statistic and degrees of freedom
 - Whether the backlash is statistically significant (|t| >= 2.0, approximately p <= 0.05)
 
-If `CALIBRATE=1` and the result is significant, `z_backlash` is updated. Run `SAVE_CONFIG` afterwards.
+Diagnosis only: nothing compensates for the result. Homing, mesh and taps all approach from above, so backlash cancels out.
 
 #### PROBE_EDDY_NG_MODEL
 
@@ -873,18 +869,17 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 
 | Step | Macro | What it does | Time |
 |------|-------|-------------|------|
-| 1/7 | `EDDYNG_CAL_SETUP` | Initial setup (manual Z positioning) | ~2 min |
-| 2/7 | `EDDYNG_CAL_OPTIMIZE_DC` | Optimize drive current | ~2 min |
-| 3/7 | `EDDYNG_CAL_THRESHOLD` | Calibrate tap threshold (mode, range and step configurable) | ~2 min |
-| 4/7 | `EDDYNG_CAL_VERIFY` | Verify homing, tap, accuracy | ~1 min |
+| 1/6 | `EDDYNG_CAL_SETUP` | Initial setup (manual Z positioning) | ~2 min |
+| 2/6 | `EDDYNG_CAL_OPTIMIZE_DC` | Optimize drive current | ~2 min |
+| 3/6 | `EDDYNG_CAL_THRESHOLD` | Calibrate tap threshold (mode, range and step configurable) | ~2 min |
+| 4/6 | `EDDYNG_CAL_VERIFY` | Check tap and coil, ends with PASSED or FAILED | ~1 min |
 
 **Advanced calibration (optional, for best accuracy):**
 
 | Step | Macro | What it does | Time |
 |------|-------|-------------|------|
-| 5/7 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | 30-60 min |
-| 6/7 | `EDDYNG_CAL_TWIST` | Measure axis twist (save with `EDDYNG_CAL_TWIST_SAVE`) | automatic |
-| 7/7 | `EDDYNG_CAL_BACKLASH` | Z-axis backlash estimation | ~2 min |
+| 5/6 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | 30-60 min |
+| 6/6 | `EDDYNG_CAL_TWIST` | Measure axis twist (save with `EDDYNG_CAL_TWIST_SAVE`) | automatic |
 
 > **Note:** Step 1 requires manual interaction (lowering the nozzle with `TESTZ`). All other steps are fully automatic.
 
@@ -892,7 +887,7 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 
 ```ini
 [gcode_macro _EDDY_NG_SETTINGS]
-# Gantry leveling before advanced calibrations (Steps 5-7)
+# Gantry leveling before advanced calibrations (Steps 5-6)
 # "QUAD_GANTRY_LEVEL" for Voron 2.4, "Z_TILT_ADJUST" for Trident, "" for none
 variable_level_command: "QUAD_GANTRY_LEVEL"
 
@@ -925,7 +920,7 @@ Run the calibration from the command line. The script handles all Klipper restar
 # Base calibration (steps 1-4):
 ~/eddy-ng/scripts/calibrate.sh
 
-# Full calibration (all 7 steps):
+# Full calibration (all 6 steps):
 ~/eddy-ng/scripts/calibrate.sh --full --bed-temp 110
 
 # Full calibration with all options:
@@ -969,11 +964,10 @@ Configure defaults in `_CARTO_SETTINGS` (same concept as `_EDDY_NG_SETTINGS`).
 
 #### Optional Advanced Calibration
 
-After the base setup (steps 1-4), continue with steps 5-7 for best accuracy. These can also be run individually:
+After the base setup (steps 1-4), continue with steps 5-6 for best accuracy. These can also be run individually:
 
 - **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights (requires scipy, 30-60 min). Add `HOTEND_FAN=1` to use the hotend fan for faster cooling between phases.
 - **Axis twist (step 6):** `EDDYNG_CAL_TWIST BED_TEMP=60` -- measures X and Y at print temperature after cleaning the nozzle. Changes nothing until `EDDYNG_CAL_TWIST_SAVE`.
-- **Z backlash (step 7):** `EDDYNG_CAL_BACKLASH` -- measure and compensate Z backlash (~2 min)
 
 ### Before Every Print
 
@@ -1125,7 +1119,7 @@ eddy-ng/
 ├── src/eddy_ng/                 # pip package structure
 │   ├── __init__.py              #   Package skeleton
 │   └── scaffolding/             #   Import bridges for klippy/extras/
-├── calibrate_macros.cfg          # Calibration macro set (7-step workflow, eddy-ng)
+├── calibrate_macros.cfg          # Calibration macro set (6-step workflow, eddy-ng)
 ├── calibrate_macros_cartographer.cfg # Calibration macros for native Cartographer firmware
 ├── scripts/
 │   ├── install.sh               #   Interactive installer
@@ -1172,7 +1166,6 @@ Run `PROBE_EDDY_NG_CALIBRATE_THRESHOLD` to auto-tune the threshold. Lower thresh
 
 - Increase `mesh_runs` to 2 or 3 for multi-pass averaging
 - Try `mesh_path: alternating_snake` for cross-direction averaging
-- Run `PROBE_EDDY_NG_ESTIMATE_BACKLASH CALIBRATE=1` to measure and compensate backlash
 - Calibrate temperature compensation if the bed heats significantly during scanning
 
 ### Klipper won't start after installation

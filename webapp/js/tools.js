@@ -1281,9 +1281,27 @@ function zSwitchResultsFrom(pr) {
   for (var k in (pr || {})) {
     if (pr[k] && typeof pr[k].z_offset === 'number') {
       out[k] = { z_offset: pr[k].z_offset, z_trigger: pr[k].z_trigger };
+      if (typeof pr[k].ref_drift === 'number') out[k].ref_drift = pr[k].ref_drift;
     }
   }
   return out;
+}
+
+// Wie weit das Referenztool am Ende des Laufs von seiner ersten Messung
+// abwich. Alle Z-Offsets sind Differenzen dazu.
+function zDriftNoteHtml(results) {
+  var html = '';
+  Object.keys(results).forEach(function (k) {
+    var d = results[k].ref_drift;
+    if (typeof d !== 'number') return;
+    var bad = Math.abs(d) > 0.02;
+    html += '<br><span class="' + (bad ? 'text-warning' : 'text-secondary') + '">' +
+      'Referenztool T' + escapeHtml(k) + ' am Ende nachgemessen: Drift ' +
+      (d >= 0 ? '+' : '') + d.toFixed(3) + ' mm' +
+      (bad ? ' - die neuen Werte k&ouml;nnen um diesen Betrag falsch sein, besser den Lauf wiederholen.' : '.') +
+      '</span>';
+  });
+  return html;
 }
 
 function getProbeResults() {
@@ -2005,12 +2023,33 @@ function pidResultsTable(sortedTools) {
   '</div>';
 }
 
+// Temperatur je Tool fuer das PID-Tuning. Leer = das gemeinsame Feld.
+function loadPidTemps() {
+  try { return JSON.parse(localStorage.getItem('pidToolTemps')) || {}; }
+  catch (_) { return {}; }
+}
+
+$(document).on("change", ".pid-tool-temp", function () {
+  var temps = loadPidTemps();
+  var v = parseInt(this.value, 10);
+  if (Number.isNaN(v)) delete temps[$(this).data("tool")];
+  else temps[$(this).data("tool")] = v;
+  try { localStorage.setItem('pidToolTemps', JSON.stringify(temps)); } catch (_) {}
+});
+
+// "0:260,2:215" fuer die gewaehlten Tools mit eigener Temperatur.
+function pidTempsParam(tools, temps) {
+  return tools.filter(function (t) { return temps[t]; })
+    .map(function (t) { return t + ':' + temps[t]; }).join(',');
+}
+
 function pidCalibrationSection(toolNumbers, enabled) {
   var sortedTools = toolNumbers.slice().sort(function (a, b) { return a - b; });
   var btnClass = enabled ? 'btn-primary' : 'btn-secondary';
   var disabledAttr = enabled ? '' : 'disabled';
 
   var defTool = pidDefault('tool', null);
+  var savedTemps = loadPidTemps();
   // Vorauswahl: pid_tool falls gesetzt, sonst alle - wie bei der
   // Z-Switch-Kalibrierung, damit mehrere Tools in einem Lauf durchlaufen.
   var toolsMarkup = sortedTools.map(function (t) {
@@ -2019,6 +2058,10 @@ function pidCalibrationSection(toolNumbers, enabled) {
       '<input class="form-check-input pid-tool-checkbox" type="checkbox" ' +
         'id="pid-tool-' + t + '" value="' + t + '"' + checked + '>' +
       '<label class="form-check-label" for="pid-tool-' + t + '">T' + t + '</label>' +
+      '<input type="number" class="form-control form-control-sm d-inline-block ms-2 pid-tool-temp" ' +
+        'style="width:5.5em" min="60" max="350" step="5" data-tool="' + t + '" ' +
+        'value="' + (savedTemps[t] || '') + '" placeholder="&deg;C" ' +
+        'title="Temperatur nur f&uuml;r T' + t + '. Leer = Feld Temperature.">' +
     '</div>';
   }).join('');
 
@@ -2061,6 +2104,7 @@ function pidCalibrationSection(toolNumbers, enabled) {
         'Selected tools are tuned one after another, each over the bed centre. ' +
         'Fan and distance to the bed dominate ' +
         'the thermal response, so tune at the values you actually print with. ' +
+        'A temperature next to a tool applies to that tool only. ' +
         'Defaults come from <code>[offset] pid_temp / pid_height / pid_fan_speed</code>.' +
       '</div>' +
     '</div>' +
@@ -2346,7 +2390,7 @@ $(document).on("click", "#apply-z-btn", function() {
   }
 
   var note = '"Current" is read from the config file. The new values are also set at ' +
-    'runtime via <code>SET_TOOL_GCODE_OFFSET</code>.';
+    'runtime via <code>SET_TOOL_GCODE_OFFSET</code>.' + zDriftNoteHtml(_zSwitchResults);
 
   $btn.prop("disabled", true).text("Loading...");
   fetchToolConfigValues(requests).then(function(cur) {
@@ -2492,7 +2536,18 @@ $(document).on("click", "#pid-cal-btn", function () {
   if (Number.isNaN(height)) height = 10;
   if (Number.isNaN(fan)) fan = 0;
 
+  var toolTemps = {};
+  $(".pid-tool-temp").each(function () {
+    var v = parseInt(this.value, 10);
+    if (!Number.isNaN(v)) toolTemps[$(this).data("tool")] = v;
+  });
+  var tempsPart = pidTempsParam(tools, toolTemps);
+  var tempText = tools.map(function (t) {
+    return 'T' + t + ' ' + (toolTemps[t] || temp) + ' \u00b0C';
+  }).join(', ');
+
   var script = 'CALIBRATE_TOOL_PID TOOLS=' + tools.join(',') + ' TEMP=' + temp +
+               (tempsPart ? ' TEMPS=' + tempsPart : '') +
                ' HEIGHT=' + height + ' FAN=' + fan;
 
   var curRow = tools.map(function (tn) {
@@ -2511,7 +2566,7 @@ $(document).on("click", "#pid-cal-btn", function () {
             '<td class="px-1 py-0 fw-bold">' +
             tools.map(function (x) { return 'T' + x; }).join(', ') + '</td></tr>' +
         '<tr><td class="px-1 py-0 text-secondary">Temperature</td>' +
-            '<td class="px-1 py-0 fw-bold">' + escapeHtml(temp) + ' &deg;C</td></tr>' +
+            '<td class="px-1 py-0 fw-bold">' + escapeHtml(tempText) + '</td></tr>' +
         '<tr><td class="px-1 py-0 text-secondary">Height over bed</td>' +
             '<td class="px-1 py-0">' + escapeHtml(height) + ' mm (bed centre)</td></tr>' +
         '<tr><td class="px-1 py-0 text-secondary">Part fan</td>' +
@@ -2524,8 +2579,7 @@ $(document).on("click", "#pid-cal-btn", function () {
     '</div>' +
     '<div class="small text-secondary mb-2">Command: <code>' + escapeHtml(script) + '</code></div>' +
     '<div class="small text-warning">' +
-      '<i class="bi bi-exclamation-triangle"></i> Each tool is picked up and heated ' +
-      'to ' + escapeHtml(temp) + '&deg;C. Tuning takes several minutes per tool - ' +
+      '<i class="bi bi-exclamation-triangle"></i> Each tool is picked up and heated. Tuning takes several minutes per tool - ' +
       escapeHtml(tools.length) + ' selected.' +
     '</div>' +
     '<div class="small text-secondary mt-1">' +
@@ -3644,8 +3698,12 @@ function dockJogLoop(tools, idx, opts) {
       escapeHtml(opts.depth) + 'mm nach unten und zurück, ' +
       escapeHtml(opts.repeats) + '&times;, mit ' + escapeHtml(opts.speed) +
       'mm/s.</p>' +
+    '<p class="mb-2 text-warning">Vor dem Speichern legt der Drucker T' +
+      escapeHtml(t) + ' an dieser Position einmal komplett ab und nimmt es ' +
+      'wieder auf, langsam. Bleib dabei am Drucker. Klappt das nicht, wird ' +
+      'nichts gespeichert und der Lauf endet.</p>' +
     '<p class="mb-2 text-secondary"><strong>Übernehmen</strong> liest die ' +
-      'aktuelle Position als <code>params_park_x/y/z</code> und geht zum ' +
+      'aktuelle Position nach dem Wechseltest als <code>params_park_x/y/z</code> und geht zum ' +
       'nächsten Tool. Geschrieben wird erst am Ende mit APPLY DOCK.</p>' +
     '<p class="mb-0 text-secondary"><strong>Übernehmen + schreiben</strong> ' +
       'schreibt die Position von T' + escapeHtml(t) + ' sofort in die Config — ' +
@@ -3670,8 +3728,19 @@ function dockJogLoop(tools, idx, opts) {
     }
     if (choice !== true && choice !== 'extra2') return dockAbort();
     var writeNow = (choice === 'extra2');
-    return dockStep("DOCK_CALIBRATE_ACCEPT", "Übernehmen fehlgeschlagen")
+    return dockStep("DOCK_CALIBRATE_ACCEPT SPEED=" + opts.speed,
+                    "Übernehmen fehlgeschlagen")
       .then(function (r) {
+        // Verbindung weg heisst nicht fertig: der Wechseltest laeuft noch.
+        // Weder abbrechen noch weitergehen, solange der Kopf unterwegs ist.
+        if (r.transport) {
+          return alertDialog("Verbindung verloren",
+            '<p class="mb-0">Der Wechseltest von T' + escapeHtml(t) + ' läuft ' +
+            'auf dem Drucker weiter. Warte, bis er steht, und beende die ' +
+            'Kalibrierung dann mit <code>DOCK_CALIBRATE_ABORT</code> in der ' +
+            'Konsole. Gemessene Positionen bleiben erhalten.</p>')
+            .then(refreshDockTable);
+        }
         if (!r.ok) return dockAbort();
         return refreshDockTable().then(function () {
           // "Uebernehmen + schreiben" gilt nur fuer dieses Tool. Sonst

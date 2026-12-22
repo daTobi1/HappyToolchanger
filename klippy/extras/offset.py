@@ -73,6 +73,24 @@ def pick_accel_chip(tool_nr, tool_params, tool_mcu, chips):
     return None
 
 
+def dock_path_points(path):
+    """Split a dock path (list of {'x','y','z'} offsets) at the seat.
+
+    Returns (points up to and including the seat, points after it) as
+    (x, y, z) tuples. The seat is the point 0/0/0, where the tool sits in
+    its dock. An axis a point leaves out keeps its last value, as in the
+    G0 lines the change macros build from the same list."""
+    last = [0., 0., 0.]
+    points = []
+    for p in path:
+        last = [float(p.get(a, last[i])) for i, a in enumerate('xyz')]
+        points.append(tuple(last))
+    if (0., 0., 0.) not in points:
+        raise ValueError("no point with x, y and z at 0")
+    seat = points.index((0., 0., 0.))
+    return points[:seat + 1], points[seat + 1:]
+
+
 class Offset:
     def __init__(self, config):
         self.printer       = config.get_printer()
@@ -254,7 +272,7 @@ class Offset:
         self.gcode.register_command('BED_MESH_AUTO',
                                     self.cmd_BED_MESH_AUTO,
                                     desc=self.cmd_BED_MESH_AUTO_help)
-        for name in ('START', 'MOUNTED', 'TEST', 'ACCEPT', 'ABORT'):
+        for name in ('START', 'MOUNTED', 'TEST', 'CYCLE', 'ACCEPT', 'ABORT'):
             self.gcode.register_command(
                 'DOCK_CALIBRATE_' + name,
                 getattr(self, 'cmd_DOCK_CALIBRATE_' + name),
@@ -825,42 +843,13 @@ class Offset:
         # Klipper, so two runs in different sessions could collide.
         run_id = "%d" % int(time.time())
 
+        def measure(tool):
+            self._measure_tool_zswitch(
+                gcmd, tool, extruder_temp, clean, clean_temps,
+                eddy_xy[tool] if eddy_xy is not None else None, z_calc)
+
         for tool in ordered_tools:
-            self.cmd_OFFSET_BEFORE_PICKUP_GCODE(gcmd)
-            self.gcode.run_script_from_command(f"T{tool}")
-            self.cmd_OFFSET_AFTER_PICKUP_GCODE(gcmd)
-
-            # Before gcode_z_offset is zeroed below: the brush depth is set
-            # up for the tool's normal offsets.
-            if clean:
-                switch_z = self.safe_start_z
-                if self.has_switch_pos():
-                    switch_z = max(self.z_pos + self.lift_z, switch_z)
-                self._clean_nozzle(tool, extruder_temp, switch_z,
-                                   clean_temps)
-
-            self.gcode.run_script_from_command(
-                f"SET_TOOL_PARAMETER T={tool} PARAMETER=gcode_z_offset "
-                f'VALUE="0.0"')
-
-            if extruder_temp > 0:
-                self.gcode.run_script_from_command(
-                    f"M109 S{extruder_temp}")
-
-            if eddy_xy is not None:
-                self._move_to_zswitch_eddy(gcmd, eddy_xy[tool])
-            else:
-                self.gcode.run_script_from_command("MOVE_TO_ZSWITCH")
-
-            z_calc_arg = f" Z_CALC={z_calc}" if z_calc else ""
-            self.gcode.run_script_from_command(
-                f"PROBE_ZSWITCH SAMPLES={self.samples} "
-                f"SAMPLES_TOLERANCE={self.samples_tolerance} "
-                f"SAMPLES_MAX_COUNT={self.samples_max_count}" + z_calc_arg
-            )
-
-            if extruder_temp > 0:
-                self.gcode.run_script_from_command("M104 S0")
+            measure(tool)
 
             # Re-reference offsets to REF tool
             key = str(tool)
@@ -884,8 +873,91 @@ class Offset:
                     self.probe_results[key]['zswitch_temp'] = zs_temp
 
         self._save_probe_results()
+        if (len(ordered_tools) > 1 and ref_trigger is not None
+                and gcmd.get_int('DRIFT_CHECK', 1, minval=0, maxval=1)):
+            self._check_ref_drift(ref_tool, ref_trigger, measure)
         self.cmd_OFFSET_FINISH_GCODE(gcmd)
         self._return_to_ref_tool(ref_tool, gcmd)
+
+    def _measure_tool_zswitch(self, gcmd, tool, extruder_temp, clean,
+                              clean_temps, eddy_xy, z_calc):
+        """Pick up one tool, clean it on request and probe the Z-switch.
+
+        The switch is probed with gcode_z_offset 0. The configured offset
+        comes back right after, also when the probing fails: otherwise an
+        aborted run, or one whose result is never applied, would leave every
+        measured tool at 0 until the next restart."""
+        self.cmd_OFFSET_BEFORE_PICKUP_GCODE(gcmd)
+        self.gcode.run_script_from_command(f"T{tool}")
+        self.cmd_OFFSET_AFTER_PICKUP_GCODE(gcmd)
+
+        # Before gcode_z_offset is zeroed below: the brush depth is set
+        # up for the tool's normal offsets.
+        if clean:
+            switch_z = self.safe_start_z
+            if self.has_switch_pos():
+                switch_z = max(self.z_pos + self.lift_z, switch_z)
+            self._clean_nozzle(tool, extruder_temp, switch_z, clean_temps)
+
+        tool_obj = self.printer.lookup_object(f'tool T{tool}')
+        saved = tool_obj.gcode_z_offset
+        try:
+            self.gcode.run_script_from_command(
+                f"SET_TOOL_PARAMETER T={tool} PARAMETER=gcode_z_offset "
+                f'VALUE="0.0"')
+
+            if extruder_temp > 0:
+                self.gcode.run_script_from_command(f"M109 S{extruder_temp}")
+
+            if eddy_xy is not None:
+                self._move_to_zswitch_eddy(gcmd, eddy_xy)
+            else:
+                self.gcode.run_script_from_command("MOVE_TO_ZSWITCH")
+
+            z_calc_arg = f" Z_CALC={z_calc}" if z_calc else ""
+            self.gcode.run_script_from_command(
+                f"PROBE_ZSWITCH SAMPLES={self.samples} "
+                f"SAMPLES_TOLERANCE={self.samples_tolerance} "
+                f"SAMPLES_MAX_COUNT={self.samples_max_count}" + z_calc_arg
+            )
+        finally:
+            tool_obj.set_parameter('gcode_z_offset', saved)
+            # The transform changed under gcode_move's cached position
+            self.gcode_move.reset_last_position()
+            if extruder_temp > 0 and not self.printer.is_shutdown():
+                self.gcode.run_script_from_command("M104 S0")
+
+    # Above this the run is not trustworthy: the tools are printed with
+    # offsets of the same order.
+    REF_DRIFT_WARN = 0.02
+
+    def _check_ref_drift(self, ref_tool, ref_trigger, measure):
+        """Measure the reference tool once more at the end of a run.
+
+        Every offset is a difference to the reference tool, which is probed
+        first. Whatever moved since then (gantry, nozzle temperature, a blob)
+        sits in the offsets of the later tools and is invisible otherwise.
+        The stored results keep the first reading; only the drift is added."""
+        key = str(ref_tool)
+        entry = dict(self.probe_results[key])
+        try:
+            measure(ref_tool)
+            drift = self.probe_results[key]['z_trigger'] - ref_trigger
+        finally:
+            self.probe_results[key] = entry
+        entry['ref_drift'] = drift
+        self._save_probe_results()
+        if abs(drift) > self.REF_DRIFT_WARN:
+            self.gcode.respond_info(
+                "WARNUNG: Referenztool T%d hat sich waehrend des Laufs um "
+                "%+.4f mm verschoben (Grenze %.2f). Die Z-Offsets der anderen "
+                "Tools koennen um bis zu diesem Betrag falsch sein - Duesen "
+                "reinigen, durchwaermen lassen und den Lauf wiederholen."
+                % (ref_tool, drift, self.REF_DRIFT_WARN))
+        else:
+            self.gcode.respond_info(
+                "Referenztool T%d am Ende nachgemessen: Drift %+.4f mm, in "
+                "Ordnung" % (ref_tool, drift))
 
     # ─── Probe offset calibration helpers ───────────────────────────────
 
@@ -1544,6 +1616,14 @@ class Offset:
             raise gcmd.error("No tools selected")
 
         temp = gcmd.get_float('TEMP', self.pid_temp, minval=60., maxval=500.)
+        # TEMPS=0:260,2:215 - tools print at different temperatures, and PID
+        # values fit best near the temperature they were tuned at.
+        temps = {tn: float(self._parse_tool_temps(gcmd, 'TEMPS').get(tn, temp))
+                 for tn in tools}
+        for tn in tools:
+            if temps[tn] < 60.:
+                raise gcmd.error("TEMPS: T%d:%.0f is below 60C"
+                                 % (tn, temps[tn]))
         height = gcmd.get_float('HEIGHT', self.pid_height, minval=0.)
         fan = gcmd.get_int('FAN', self.pid_fan_speed, minval=0, maxval=100)
 
@@ -1554,12 +1634,14 @@ class Offset:
         cy = gcmd.get_float('Y', (max(0., axmin[1]) + axmax[1]) / 2.)
 
         self.gcode.respond_info(
-            "=== PID tuning: %s at %.0fC, %.1fmm over the bed centre, "
+            "=== PID tuning: %s, %.1fmm over the bed centre, "
             "part fan %d%% ==="
-            % (", ".join("T%d" % t for t in tools), temp, height, fan))
+            % (", ".join("T%d at %.0fC" % (t, temps[t]) for t in tools),
+               height, fan))
 
         for tool_nr in tools:
-            self._pid_tune_tool(tool_nr, temp, height, fan, cx, cy, gcmd)
+            self._pid_tune_tool(tool_nr, temps[tool_nr], height, fan,
+                                cx, cy, gcmd)
 
         self.gcode.respond_info(
             "=== PID tuning complete === Persist with APPLY PID in the "
@@ -1598,6 +1680,7 @@ class Offset:
         if fan_name:
             self.gcode.run_script_from_command(
                 "SET_FAN_SPEED FAN='%s' SPEED=%.3f" % (fan_name, fan / 100.0))
+        staged_before = self._staged_config()
         try:
             self.gcode.run_script_from_command(
                 "PID_CALIBRATE HEATER=%s TARGET=%.1f" % (extruder_name, temp))
@@ -1610,6 +1693,7 @@ class Offset:
                 "SET_HEATER_TEMPERATURE HEATER=%s TARGET=0" % extruder_name)
 
         values = self._read_staged_pid(extruder_name)
+        self._unstage_config(extruder_name, staged_before)
         if values is None:
             raise gcmd.error(
                 "PID_CALIBRATE produced no pid_Kp/Ki/Kd for %s"
@@ -2149,8 +2233,144 @@ class Offset:
             'tested',
             "test done. Adjust and test again, or DOCK_CALIBRATE_ACCEPT.")
 
+    cmd_DOCK_CALIBRATE_CYCLE_help = (
+        "Drop the tool off at the current position and pick it up again, "
+        "slowly, then return to the dock")
+
+    def cmd_DOCK_CALIBRATE_CYCLE(self, gcmd):
+        st = self._dock_require_run(gcmd)
+        if st['step'] not in ('jog', 'tested'):
+            raise gcmd.error("Nothing to test yet (step: %s)" % st['step'])
+        speed = gcmd.get_float('SPEED', self.dock_test_speed, above=0.)
+        self._dock_cycle(gcmd, self._dock_current_tool(), speed)
+        self._dock_announce(
+            'tested',
+            "dock cycle passed. DOCK_CALIBRATE_ACCEPT stores the position.")
+
+    def _dock_cycle(self, gcmd, tool_nr, speed):
+        """One complete change at the position the head is at now.
+
+        Uses the printer's own dropoff_gcode and pickup_gcode, so the test
+        covers exactly what a print does later, with two differences: the
+        candidate position instead of the stored one, and the dock paths at
+        the test speed. Starts and ends with the tool seated in its dock."""
+        tc = self.toolchanger
+        tool = self.printer.lookup_object('tool T%d' % tool_nr)
+        missing = [p for p in ('params_pickup_path', 'params_dropoff_path',
+                               'params_safe_y') if p not in tool.params]
+        if missing:
+            raise gcmd.error(
+                "Dock cycle needs %s of T%d. Use DOCK_CALIBRATE_ACCEPT "
+                "CYCLE=0 to store the position without it."
+                % (", ".join(missing), tool_nr))
+        try:
+            approach = dock_path_points(tool.params['params_dropoff_path'])[0]
+            leave = dock_path_points(tool.params['params_pickup_path'])[1]
+        except ValueError as e:
+            raise gcmd.error("Dock paths of T%d: %s" % (tool_nr, e))
+        # Not initialized is fine: any earlier command error leaves that
+        # state, and the tool on the head is checked right below.
+        if tc.status not in (toolchanger.STATUS_READY,
+                             toolchanger.STATUS_UNINITALIZED):
+            raise gcmd.error(
+                "Toolchanger is '%s' - run INITIALIZE_TOOLCHANGER first"
+                % tc.status)
+        if tc.has_detection:
+            found = tc.require_detected_tool(self.gcode.respond_info)
+            if found is not tool:
+                raise gcmd.error(
+                    "T%d is not detected on the head (found: %s) - nothing "
+                    "was moved" % (tool_nr, found.name if found else "none"))
+
+        toolhead = self.printer.lookup_object('toolhead')
+        toolhead.wait_moves()
+        pos = list(toolhead.get_position()[:3])
+        safe_y = float(tool.params['params_safe_y'])
+        candidate = {'params_park_x': pos[0], 'params_park_y': pos[1],
+                     'params_park_z': pos[2]}
+        if 'params_path_speed' in tool.params:
+            candidate['params_path_speed'] = min(
+                speed * 60., float(tool.params['params_path_speed']))
+        saved = {k: tool.params[k] for k in candidate if k in tool.params}
+
+        self.gcode.respond_info(
+            "DOCK: cycle test T%d at X%.3f Y%.3f Z%.3f"
+            % (tool_nr, pos[0], pos[1], pos[2]))
+        self._stop_crash_detection()
+        # The user mounted the tool by hand, the toolchanger may still think
+        # another one is on the head.
+        if tc.active_tool is not tool:
+            tc._configure_toolhead_for_tool(tool)
+        self.gcode.run_script_from_command(
+            "SAVE_GCODE_STATE NAME=_offset_dock_cycle")
+        tool.params.update(candidate)
+        ctx = {'dropoff_tool': tool.name, 'pickup_tool': None,
+               'start_position': {}, 'restore_position': {}}
+        done = False
+        try:
+            tc.status = toolchanger.STATUS_CHANGING
+            tc.run_gcode('before_change_gcode', tool.before_change_gcode, ctx)
+            # The tool is seated. dropoff_gcode starts with a straight lift
+            # from wherever the head is, so leave the dock along the pickup
+            # path first.
+            self._dock_follow(pos, leave, speed)
+            self._dock_move(y=safe_y)
+            tc.run_gcode('tool.dropoff_gcode', tool.dropoff_gcode, ctx)
+            toolhead.wait_moves()
+            if tc.has_detection:
+                reactor = self.printer.get_reactor()
+                reactor.pause(reactor.monotonic() + 0.3)
+                if tc.require_detected_tool(lambda msg: None) is tool:
+                    raise gcmd.error(
+                        "T%d is still on the head after the dropoff - the "
+                        "position does not fit" % tool_nr)
+            ctx.update(dropoff_tool=None, pickup_tool=tool.name)
+            tc.run_gcode('tool.pickup_gcode', tool.pickup_gcode, ctx)
+            toolhead.wait_moves()
+            self.gcode_move.reset_last_position()
+            if tc.has_detection:
+                found = tc.require_detected_tool(self.gcode.respond_info)
+                if found is not tool:
+                    raise gcmd.error(
+                        "T%d was not picked up again - the position does not "
+                        "fit" % tool_nr)
+            tc.run_gcode('after_change_gcode', tool.after_change_gcode, ctx)
+            # Back into the dock, the way a dropoff goes
+            self._dock_move(y=safe_y)
+            self._dock_move(x=pos[0])
+            self._dock_move(z=pos[2] + approach[0][2])
+            self._dock_move(y=pos[1] + approach[0][1])
+            self._dock_follow(pos, approach, speed)
+            tc.status = toolchanger.STATUS_READY
+            done = True
+        finally:
+            for k in candidate:
+                if k in saved:
+                    tool.params[k] = saved[k]
+                else:
+                    tool.params.pop(k, None)
+            # What the end of the dock calibration puts back must fit the
+            # tool that is on the head by then.
+            self._dock_saved_transform = tool if done else None
+            if not done:
+                tc.status = toolchanger.STATUS_UNINITALIZED
+        self.gcode.run_script_from_command(
+            "RESTORE_GCODE_STATE NAME=_offset_dock_cycle MOVE=0")
+        # Everything here ran without tool offsets, and stays that way until
+        # the dock calibration ends.
+        tc.gcode_transform.tool = None
+        self.gcode_move.reset_last_position()
+        self.dock_state['cycle_pos'] = pos
+
+    def _dock_follow(self, base, points, speed):
+        for p in points:
+            self._dock_move(base[0] + p[0], base[1] + p[1], base[2] + p[2],
+                            speed)
+
     cmd_DOCK_CALIBRATE_ACCEPT_help = (
-        "Store the current position as this tool's dock position")
+        "Store the current position as this tool's dock position. Runs "
+        "DOCK_CALIBRATE_CYCLE first unless it already passed here "
+        "(CYCLE=0 skips it)")
 
     def cmd_DOCK_CALIBRATE_ACCEPT(self, gcmd):
         st = self._dock_require_run(gcmd)
@@ -2161,6 +2381,14 @@ class Offset:
         toolhead = self.printer.lookup_object('toolhead')
         toolhead.wait_moves()
         pos = toolhead.get_position()
+        if gcmd.get_int('CYCLE', 1, minval=0, maxval=1):
+            tested = st.get('cycle_pos')
+            if tested is None or any(abs(a - b) > 0.01
+                                     for a, b in zip(tested, pos[:3])):
+                self._dock_cycle(
+                    gcmd, tool_nr,
+                    gcmd.get_float('SPEED', self.dock_test_speed, above=0.))
+                pos = toolhead.get_position()
         self.dock_results[str(tool_nr)] = {
             'params_park_x': round(pos[0], 3),
             'params_park_y': round(pos[1], 3),
@@ -2178,6 +2406,7 @@ class Offset:
                         speed=self.dock_test_speed)
         self._dock_move(y=st['new_y'])
 
+        st.pop('cycle_pos', None)
         st['index'] += 1
         if st['index'] >= len(st['tools']):
             self._dock_finish()
@@ -2211,6 +2440,48 @@ class Offset:
         self.gcode.respond_info(
             "DOCK: aborted, gcode offsets restored. Measured positions are "
             "kept and can still be applied.")
+
+    def _staged_config(self):
+        """Snapshot of what is waiting for SAVE_CONFIG, or None."""
+        try:
+            autosave = self.printer.lookup_object('configfile').autosave
+            fc = autosave.fileconfig
+            return {
+                'sections': {s: dict(fc.items(s)) for s in fc.sections()},
+                'pending': dict(autosave.status_save_pending),
+                'flag': autosave.save_config_pending,
+            }
+        except Exception:
+            return None
+
+    def _unstage_config(self, section, before):
+        """Put one section back to the snapshot of _staged_config().
+
+        PID_CALIBRATE stages control and pid_K* for SAVE_CONFIG. The values
+        live in an included T<n>.cfg, so Klipper refuses SAVE_CONFIG with
+        "conflicts with included value" - for everything, until the next
+        restart. The result is kept here and written by APPLY PID."""
+        if before is None:
+            return
+        try:
+            autosave = self.printer.lookup_object('configfile').autosave
+            fc = autosave.fileconfig
+            fc.remove_section(section)
+            old = before['sections'].get(section)
+            if old is not None:
+                fc.add_section(section)
+                for option, value in old.items():
+                    fc.set(section, option, value)
+            pending = dict(autosave.status_save_pending)
+            pending.pop(section, None)
+            if section in before['pending']:
+                pending[section] = before['pending'][section]
+            autosave.status_save_pending = pending
+            autosave.save_config_pending = before['flag']
+        except Exception as e:
+            self.gcode.respond_info(
+                "Warning: PID values are still staged for SAVE_CONFIG (%s). "
+                "Restart Klipper before the next SAVE_CONFIG." % e)
 
     def _read_staged_pid(self, section):
         """The values PID_CALIBRATE just staged for SAVE_CONFIG."""

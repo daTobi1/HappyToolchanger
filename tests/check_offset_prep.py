@@ -306,16 +306,17 @@ check('Z-Switch: CLEAN wird geprueft, BEVOR start_gcode (G28/QGL) laeuft',
       0 < zs.find('_clean_requested(') < zs.find('cmd_OFFSET_START_GCODE('))
 check('Z-Switch: UNLOAD wird geprueft, BEVOR start_gcode laeuft',
       0 < zs.find('_unload_requested(') < zs.find('cmd_OFFSET_START_GCODE('))
-i_unload = zs.find('_unload_tools(ordered_tools')
-i_pick = zs.find('run_script_from_command(f"T{tool}")')
-i_clean = zs.find('_clean_nozzle(')
-i_heat = zs.find('M109 S{extruder_temp}')
-i_move = zs.find('MOVE_TO_ZSWITCH')
-check('Z-Switch: entladen -> aufnehmen -> reinigen -> Messtemperatur -> Schalter',
-      0 < i_unload < i_pick < i_clean < i_heat < i_move,
-      (i_unload, i_pick, i_clean, i_heat, i_move))
+check('Z-Switch: entladen, bevor das erste Tool gemessen wird',
+      0 < zs.find('_unload_tools(ordered_tools') < zs.find('for tool in ordered_tools:\n            measure(tool)'))
+mt = method_source('_measure_tool_zswitch')
+i_pick = mt.find('run_script_from_command(f"T{tool}")')
+i_clean = mt.find('_clean_nozzle(')
+i_heat = mt.find('M109 S{extruder_temp}')
+i_move = mt.find('MOVE_TO_ZSWITCH')
+check('Z-Switch: aufnehmen -> reinigen -> Messtemperatur -> Schalter',
+      0 < i_pick < i_clean < i_heat < i_move, (i_pick, i_clean, i_heat, i_move))
 check('Z-Switch: reinigen VOR dem Nullen von gcode_z_offset',
-      i_clean < zs.find('PARAMETER=gcode_z_offset'))
+      i_clean < mt.find('PARAMETER=gcode_z_offset'))
 
 po = method_source('cmd_CALIBRATE_PROBE_OFFSETS')
 check('Probe-Offsets: CLEAN wird geprueft, bevor irgendetwas laeuft',
@@ -374,7 +375,7 @@ for cmd_name, src_text in (('Z-Switch', zs), ('Probe-Offsets', po)):
           < src_text.find("_parse_tool_temps(gcmd, 'CLEAN_TEMPS')")
           < src_text.find('run_script_from_command('))
     check('%s: die Temperaturen erreichen die Helfer' % cmd_name,
-          'unload_temps)' in src_text and 'clean_temps)' in src_text)
+          'unload_temps)' in src_text and 'clean_temps' in src_text)
 
 st = method_source('get_status')
 check("get_status meldet 'clean_available' und 'unload_available'",

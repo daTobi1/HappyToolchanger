@@ -253,6 +253,7 @@ class ProbeEddy:
             self.cmd_PROBE_ACCURACY_help,
         )
         gcode.register_command("PROBE_EDDY_NG_TAP", self.cmd_TAP, self.cmd_TAP_help)
+        gcode.register_command("PROBE_EDDY_NG_VERIFY", self.cmd_VERIFY, self.cmd_VERIFY_help)
         gcode.register_command(
             "PROBE_EDDY_NG_CALIBRATE_THRESHOLD",
             self.cmd_CALIBRATE_THRESHOLD,
@@ -1164,7 +1165,8 @@ class ProbeEddy:
         "Parameters: START_DC (first DC to test, default 1), END_DC (last DC to test, default 31), "
         "TAP_VERIFY (number of test taps per candidate, default 5), "
         "TOP_CANDIDATES (how many top DCs to tap-verify, default 3), "
-        "SAVE (1 to auto-save results, default 1)."
+        "SAVE (1 to auto-save results, default 1), "
+        "PREP (macro that cleans and heats the nozzle before the test taps)."
     )
 
     def cmd_OPTIMIZE_DRIVE_CURRENT(self, gcmd: GCodeCommand):
@@ -1182,6 +1184,7 @@ class ProbeEddy:
         tap_verify_count = gcmd.get_int("TAP_VERIFY", 5, minval=0, maxval=20)
         top_n = gcmd.get_int("TOP_CANDIDATES", 3, minval=1, maxval=10)
         tap_mode = gcmd.get("MODE", self.params.tap_mode).lower()
+        prep = gcmd.get("PREP", "")
 
         z_start = self.params.calibration_z_max
         probe_speed = self.params.probe_speed
@@ -1298,64 +1301,68 @@ class ProbeEddy:
 
             threshold = self.params.tap_threshold
             old_dc = self.current_drive_current()
+            # Plastic on the nozzle would be judged as a bad drive current
+            self._run_tap_prep(prep)
 
-            for r in verify_list:
-                self._log_msg(f"Tap-testing DC {r.dc}...")
+            try:
+                for r in verify_list:
+                    self._log_msg(f"Tap-testing DC {r.dc}...")
 
-                # Temporarily install this DC's calibration and switch to it
-                self._dc_to_fmap[r.dc] = r.mapping
-                self._sensor.set_drive_current(r.dc)
+                    # Temporarily install this DC's calibration and switch to it
+                    self._dc_to_fmap[r.dc] = r.mapping
+                    self._sensor.set_drive_current(r.dc)
 
-                tapcfg = self._build_tap_config(tap_mode, threshold)
-                probe_zs = []
-                errors = 0
+                    tapcfg = self._build_tap_config(tap_mode, threshold)
+                    probe_zs = []
+                    errors = 0
 
-                for i in range(tap_verify_count):
-                    try:
-                        tap = self.do_one_tap(
-                            start_z=self.params.tap_start_z,
-                            target_z=self.params.tap_target_z,
-                            tap_speed=self.params.tap_speed,
-                            lift_speed=lift_speed,
-                            tapcfg=tapcfg,
-                        )
-                        if tap.error:
+                    for i in range(tap_verify_count):
+                        try:
+                            tap = self.do_one_tap(
+                                start_z=self.params.tap_start_z,
+                                target_z=self.params.tap_target_z,
+                                tap_speed=self.params.tap_speed,
+                                lift_speed=lift_speed,
+                                tapcfg=tapcfg,
+                            )
+                            if tap.error:
+                                errors += 1
+                                self._log_debug(f"  DC {r.dc} tap {i+1}: error: {tap.error}")
+                            else:
+                                probe_zs.append(tap.probe_z)
+                                self._log_debug(f"  DC {r.dc} tap {i+1}: z={tap.probe_z:.4f}")
+                        except Exception as e:
                             errors += 1
-                            self._log_debug(f"  DC {r.dc} tap {i+1}: error: {tap.error}")
-                        else:
-                            probe_zs.append(tap.probe_z)
-                            self._log_debug(f"  DC {r.dc} tap {i+1}: z={tap.probe_z:.4f}")
-                    except Exception as e:
-                        errors += 1
-                        self._log_debug(f"  DC {r.dc} tap {i+1}: exception: {e}")
+                            self._log_debug(f"  DC {r.dc} tap {i+1}: exception: {e}")
 
-                r.tap_success_rate = len(probe_zs) / tap_verify_count if tap_verify_count > 0 else 0.0
+                    r.tap_success_rate = len(probe_zs) / tap_verify_count if tap_verify_count > 0 else 0.0
 
-                if len(probe_zs) >= 3:
-                    z_arr = np.array(probe_zs)
-                    r.tap_range = float(z_arr.max() - z_arr.min())
-                    r.tap_stddev = float(np.std(z_arr))
-                    r.tap_median = float(np.median(z_arr))
-                    r.tap_verified = True
+                    if len(probe_zs) >= 3:
+                        z_arr = np.array(probe_zs)
+                        r.tap_range = float(z_arr.max() - z_arr.min())
+                        r.tap_stddev = float(np.std(z_arr))
+                        r.tap_median = float(np.median(z_arr))
+                        r.tap_verified = True
 
-                    self._log_msg(
-                        f"  DC {r.dc}: {len(probe_zs)}/{tap_verify_count} OK, "
-                        f"range={r.tap_range:.4f}mm, stddev={r.tap_stddev:.4f}mm, "
-                        f"median={r.tap_median:.4f}mm"
-                    )
+                        self._log_msg(
+                            f"  DC {r.dc}: {len(probe_zs)}/{tap_verify_count} OK, "
+                            f"range={r.tap_range:.4f}mm, stddev={r.tap_stddev:.4f}mm, "
+                            f"median={r.tap_median:.4f}mm"
+                        )
 
-                    # Boost tap_score with verification quality
-                    # Lower range and stddev = better
-                    r.tap_score += (1.0 / (1.0 + r.tap_range * 100.0)) + (1.0 / (1.0 + r.tap_stddev * 100.0)) + r.tap_success_rate
-                else:
-                    self._log_msg(
-                        f"  DC {r.dc}: only {len(probe_zs)}/{tap_verify_count} OK "
-                        f"({errors} errors) -- tap verification FAILED"
-                    )
-                    # Penalize heavily: this DC can't reliably tap
-                    r.tap_score *= 0.1
-
-            self._sensor.set_drive_current(old_dc)
+                        # Boost tap_score with verification quality
+                        # Lower range and stddev = better
+                        r.tap_score += (1.0 / (1.0 + r.tap_range * 100.0)) + (1.0 / (1.0 + r.tap_stddev * 100.0)) + r.tap_success_rate
+                    else:
+                        self._log_msg(
+                            f"  DC {r.dc}: only {len(probe_zs)}/{tap_verify_count} OK "
+                            f"({errors} errors) -- tap verification FAILED"
+                        )
+                        # Penalize heavily: this DC can't reliably tap
+                        r.tap_score *= 0.1
+            finally:
+                self._sensor.set_drive_current(old_dc)
+                self._tap_prep_done(prep)
 
         # === Phase 3: Select best and report ===
         homing_candidates = [r for r in results if r.ok_for_homing]
@@ -2048,7 +2055,9 @@ class ProbeEddy:
         "Automatically find the optimal tap threshold by testing ascending values. "
         "Parameters: START (initial threshold), MAX (maximum threshold), "
         "STEP (fixed step between tested thresholds; default adaptive), "
-        "MODE (butter/wma), SPEED (tap speed), VERIFICATION_SAMPLES (number of verification taps)."
+        "MODE (butter/wma), SPEED (tap speed), VERIFICATION_SAMPLES (number of verification taps), "
+        "SAMPLE_RANGE (allowed spread in mm), RESERVE (percent added to the first good threshold), "
+        "PREP (macro that cleans and heats the nozzle)."
     )
 
     def cmd_CALIBRATE_THRESHOLD(self, gcmd: GCodeCommand):
@@ -2075,10 +2084,12 @@ class ProbeEddy:
         tap_speed = gcmd.get_float("SPEED", self.params.tap_speed, above=0.0)
         screening_samples = gcmd.get_int("SCREENING_SAMPLES", 5, minval=3)
         verification_samples = gcmd.get_int("VERIFICATION_SAMPLES", 5, minval=3, maxval=20)
-        req_range = gcmd.get_float("SAMPLE_RANGE", 0.050, above=0.0)
-        model_name = gcmd.get("MODEL", "default")
+        req_range = gcmd.get_float("SAMPLE_RANGE", self.TAP_SPREAD_LIMIT, above=0.0)
+        reserve = gcmd.get_float("RESERVE", 10.0, minval=0.0, maxval=100.0)
+        prep = gcmd.get("PREP", "")
 
         drive_current = self._sensor.get_drive_current()
+        self._run_tap_prep(prep)
         try:
             result = self._find_optimal_threshold(
                 mode=mode,
@@ -2089,15 +2100,18 @@ class ProbeEddy:
                 screening_samples=screening_samples,
                 verification_samples=verification_samples,
                 req_range=req_range,
+                reserve=reserve / 100.0,
             )
         finally:
             self._sensor.set_drive_current(drive_current)
+            self._tap_prep_done(prep)
 
         if result is None:
             self._log_error(
                 f"Threshold calibration failed: no reliable threshold found between "
                 f"{threshold_start:.0f} and {threshold_max:.0f}. "
-                "Try increasing MAX or adjusting your probe setup."
+                "The old threshold is still active. Clean the nozzle and try again, "
+                "increase MAX, or adjust your probe setup."
             )
             raise self._printer.command_error("Threshold calibration failed")
 
@@ -2122,6 +2136,10 @@ class ProbeEddy:
             f"  Verification median Z: {verify_median:.4f}mm\n"
             f"Run SAVE_CONFIG to persist this threshold."
         )
+
+    # Allowed spread of the taps at one spot (mm). Working setups reach about
+    # 0.02 mm over ten taps.
+    TAP_SPREAD_LIMIT = 0.025
 
     @staticmethod
     def _calculate_threshold_step(threshold: float, range_value: float, req_range: float) -> float:
@@ -2201,10 +2219,9 @@ class ProbeEddy:
     ) -> Tuple[bool, float, float]:
         """
         Full verification of a threshold.
-        Performs up to verification_samples + warmup taps and checks
-        that the best subset has range within tolerance.
-        The first few taps often produce outliers (warm-up / settling)
-        and are tolerated as long as enough consistent samples exist.
+        Takes verification_samples good taps and checks their range. One tap
+        may fail and one may be an outlier (the first one often is), the rest
+        has to agree.
         Returns (passed, best_range, median_z).
         """
         tapcfg = self._build_tap_config(mode, threshold)
@@ -2212,12 +2229,11 @@ class ProbeEddy:
         start_z = self.params.tap_start_z
         target_z = self.params.tap_target_z
         probe_zs = []
-        max_verify_range = req_range * 2.0
-        max_outliers = 3
-        max_errors = max_outliers + 1
+        max_outliers = 1
+        max_errors = 1
         error_count = 0
 
-        for i in range(verification_samples + max_outliers):
+        for i in range(verification_samples + max_errors):
             tap = self.do_one_tap(
                 start_z=start_z,
                 target_z=target_z,
@@ -2238,11 +2254,11 @@ class ProbeEddy:
             if len(probe_zs) >= verification_samples:
                 break
 
-        if len(probe_zs) < 3:
+        if len(probe_zs) < verification_samples:
             return False, math.inf, 0.0
 
         # Find best subset with smallest range, allowing outliers to be excluded.
-        req_subset = min(len(probe_zs), max(3, verification_samples - max_outliers))
+        req_subset = max(3, verification_samples - max_outliers)
         best_range = math.inf
         best_subset = None
         for combo in combinations(probe_zs, req_subset):
@@ -2252,13 +2268,42 @@ class ProbeEddy:
                 best_subset = combo
 
         median_z = float(np.median(list(best_subset))) if best_subset else 0.0
-        passed = best_range <= max_verify_range
+        passed = best_range <= req_range
 
         self._log_debug(
             f"  Verify {threshold:.0f}: {len(probe_zs)} samples, best {req_subset}-subset range: {best_range:.4f}, "
             f"median: {median_z:.4f}, pass: {passed}"
         )
         return passed, best_range, median_z
+
+    def _run_tap_prep(self, prep: str):
+        """Run the macro that gets the nozzle ready for tapping.
+
+        The macro has to end where it started in X and Y: taps only move Z.
+        Pair with _tap_prep_done() in a finally.
+        """
+        if not prep:
+            return
+        th = self._toolhead
+        before = th.get_position()
+        if before[2] < 10.0:
+            th.manual_move([None, None, 10.0], self.params.lift_speed)
+        try:
+            self._gcode.run_script_from_command(prep)
+            th.wait_moves()
+            after = th.get_position()
+            if math.hypot(after[0] - before[0], after[1] - before[1]) > 1.0:
+                raise self._printer.command_error(
+                    f"{prep} left the nozzle at X{after[0]:.1f} Y{after[1]:.1f} instead of "
+                    f"X{before[0]:.1f} Y{before[1]:.1f}; not tapping there"
+                )
+        except Exception:
+            self._tap_prep_done(prep)
+            raise
+
+    def _tap_prep_done(self, prep: str):
+        if prep and not self._printer.is_shutdown():
+            self._gcode.run_script_from_command("M104 S0")
 
     def _build_tap_config(self, mode: str, threshold: float) -> 'ProbeEddy.TapConfig':
         """Build a TapConfig for the given mode and threshold."""
@@ -2298,9 +2343,13 @@ class ProbeEddy:
         verification_samples: int,
         req_range: float,
         threshold_step: float = 0.0,
+        reserve: float = 0.0,
     ) -> Optional[Tuple[float, float, float]]:
         """
         Ascending threshold search with screening + verification phases.
+        The first threshold that works sits at the edge of triggering early.
+        With reserve > 0 a value that much higher has to pass as well, and
+        that one is returned.
         threshold_step > 0 uses that fixed increment; otherwise the step is
         adaptive (see _calculate_threshold_step).
         Returns (threshold, verify_range, verify_median) or None.
@@ -2319,6 +2368,18 @@ class ProbeEddy:
                 return threshold_step
             return self._calculate_threshold_step(threshold, range_value, req_range)
 
+        def verify(value):
+            return self._verify_threshold(
+                threshold=value,
+                mode=mode,
+                tap_speed=tap_speed,
+                verification_samples=verification_samples,
+                req_range=req_range,
+            )
+
+        # (range, threshold) of the closest miss, for the message on failure
+        closest = (math.inf, None)
+
         while threshold <= threshold_max:
             self._log_msg(f"Testing threshold {threshold:.0f}...")
 
@@ -2332,6 +2393,8 @@ class ProbeEddy:
             )
 
             if not passed:
+                if best_range is not None:
+                    closest = min(closest, (best_range, threshold))
                 step = next_step(best_range)
                 self._log_msg(f"  Screening failed (range: {best_range if best_range else 'N/A'}), stepping by {step:.0f}")
                 threshold += step
@@ -2339,23 +2402,95 @@ class ProbeEddy:
 
             # Phase 2: Verification
             self._log_msg(f"  Screening passed (range: {best_range:.4f}), running verification...")
-            v_passed, v_range, v_median = self._verify_threshold(
-                threshold=threshold,
-                mode=mode,
-                tap_speed=tap_speed,
-                verification_samples=verification_samples,
-                req_range=req_range,
-            )
+            v_passed, v_range, v_median = verify(threshold)
 
             if v_passed:
-                self._log_msg(f"  Verification passed! Threshold {threshold:.0f} is reliable.")
-                return (threshold, v_range, v_median)
+                higher = threshold * (1.0 + reserve)
+                if reserve <= 0 or higher > threshold_max:
+                    self._log_msg(f"  Verification passed! Using threshold {threshold:.0f}, without reserve.")
+                    return (threshold, v_range, v_median)
+                self._log_msg(f"  Verification passed. Checking {higher:.0f} as reserve...")
+                v_passed, v_range, v_median = verify(higher)
+                if v_passed:
+                    self._log_msg(f"  Passed as well. Using threshold {higher:.0f}.")
+                    return (higher, v_range, v_median)
+                threshold = higher
 
+            if math.isfinite(v_range):
+                closest = min(closest, (v_range, threshold))
             step = next_step(v_range)
             self._log_msg(f"  Verification failed (range: {v_range:.4f}), stepping by {step:.0f}")
             threshold += step
 
+        if closest[1] is not None:
+            self._log_msg(
+                f"Closest was threshold {closest[1]:.0f} with a spread of {closest[0]:.4f} mm "
+                f"(limit {req_range:.3f} mm)"
+            )
         return None
+
+    cmd_VERIFY_help = (
+        "Check tap and coil repeatability and say whether the probe is ready. "
+        "SAMPLES (taps, default 5), SAMPLE_RANGE (allowed tap spread in mm), "
+        "COIL_RANGE (allowed coil spread in mm), PREP (macro that cleans and heats the nozzle)."
+    )
+
+    def cmd_VERIFY(self, gcmd: GCodeCommand):
+        self._require_probe_tool()
+        if not (self._xy_homed() and self._z_homed()):
+            raise self._printer.command_error("Must home all axes first (G28)")
+        samples = gcmd.get_int("SAMPLES", 5, minval=4, maxval=20)
+        tap_limit = gcmd.get_float("SAMPLE_RANGE", self.TAP_SPREAD_LIMIT, above=0.0)
+        coil_limit = gcmd.get_float("COIL_RANGE", 0.020, above=0.0)
+        prep = gcmd.get("PREP", "")
+        th = self._toolhead
+        problems = []
+
+        self._run_tap_prep(prep)
+        drive_current = self._sensor.get_drive_current()
+        try:
+            self.reset_drive_current(tap=True)
+            ok, spread, _ = self._verify_threshold(
+                self.params.tap_threshold, self.params.tap_mode, self.params.tap_speed, samples, tap_limit
+            )
+            if not math.isfinite(spread):
+                tap_text = "more than one tap failed"
+            else:
+                tap_text = f"spread {spread:.4f} mm (limit {tap_limit:.3f})"
+            if not ok:
+                problems.append("taps do not agree: clean the nozzle, then run EDDYNG_CAL_THRESHOLD")
+        finally:
+            self._sensor.set_drive_current(drive_current)
+            self._tap_prep_done(prep)
+
+        # Same height, approached from above each time, as in homing
+        self.reset_drive_current()
+        height = self.params.home_trigger_height
+        readings = []
+        for _ in range(samples):
+            th.manual_move([None, None, height + 3.0], self.params.lift_speed)
+            th.manual_move([None, None, height], self.params.probe_speed)
+            th.dwell(0.250)
+            th.wait_moves()
+            reading = self.probe_static_height(duration=0.300)
+            if reading.valid:
+                readings.append(reading.value)
+        th.manual_move([None, None, height + 3.0], self.params.lift_speed)
+        if len(readings) < samples:
+            coil_text = f"only {len(readings)} of {samples} readings valid"
+            problems.append("coil gives no reading at the homing height: run EDDYNG_CAL_SETUP again")
+        else:
+            coil_spread = max(readings) - min(readings)
+            coil_text = f"spread {coil_spread:.4f} mm (limit {coil_limit:.3f})"
+            if coil_spread > coil_limit:
+                problems.append("coil readings do not repeat: check mounting and wiring, run EDDYNG_CAL_OPTIMIZE_DC")
+
+        report = f"  Tap:  {tap_text}\n  Coil: {coil_text}"
+        if problems:
+            self._log_error("Verification FAILED - " + "; ".join(problems))
+            self._log_msg(f"Verification FAILED\n{report}")
+        else:
+            self._log_msg(f"Verification PASSED, the probe is ready\n{report}")
 
     # Compute the average tap_z from a set of tap results using a sliding window.
     # Only considers the most recent `window_size` samples to ensure temporal
@@ -2578,11 +2713,14 @@ class ProbeEddy:
             )
 
     def cmd_ESTIMATE_BACKLASH(self, gcmd: GCodeCommand):
-        """Estimate Z-axis backlash using Welch's t-test."""
+        """Estimate Z-axis backlash using Welch's t-test.
+
+        Diagnosis only. Nothing compensates for the result: homing, mesh and
+        taps all approach from above, so backlash cancels out.
+        """
         iterations = gcmd.get_int("ITERATIONS", 10, minval=3)
         delta = gcmd.get_float("DELTA", 0.5, minval=0.2, maxval=1.0)
         speed = gcmd.get_float("SPEED", self.params.probe_speed, above=0.0)
-        calibrate = gcmd.get_int("CALIBRATE", 0)
 
         # Need calibration
         fmap = self._dc_to_fmap.get(self._reg_drive_current)
@@ -2635,16 +2773,6 @@ class ProbeEddy:
             f"  Significant: {'YES' if result.significant else 'NO'}\n"
             f"  Backlash: {result.backlash:.4f} mm"
         )
-
-        if calibrate and result.significant and result.backlash > 0:
-            self.params.z_backlash = result.backlash
-            configfile = self._printer.lookup_object("configfile")
-            configfile.set(self._full_name, "z_backlash",
-                           f"{result.backlash:.4f}")
-            self._log_msg(
-                f"z_backlash set to {result.backlash:.4f} mm. "
-                "Use SAVE_CONFIG to persist."
-            )
 
     def cmd_TEMPERATURE_CALIBRATE(self, gcmd: GCodeCommand):
         self._require_probe_tool()

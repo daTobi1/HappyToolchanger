@@ -52,7 +52,7 @@ class ProbeEddyParams:
     mesh_direction: str = "x"
     mesh_runs: int = 1
     mesh_height: float = 3.0
-    # Backlash compensation
+    # Accepted so that existing configs still load; nothing uses it
     z_backlash: float = 0.0
     # Alpha-beta filter
     filter_alpha: float = 0.5

@@ -2,7 +2,7 @@
 #
 # eddy-ng fully automatic calibration script
 #
-# Runs all 7 calibration steps sequentially, handling Klipper restarts
+# Runs all 6 calibration steps sequentially, handling Klipper restarts
 # after each SAVE_CONFIG automatically. Only pauses for the manual Z
 # positioning in step 1.
 #
@@ -13,7 +13,7 @@
 #
 # Options:
 #   --url URL          Moonraker URL (default: http://localhost:7125)
-#   --full             Run all 7 steps including advanced (default: base only, steps 1-4)
+#   --full             Run all 6 steps including advanced (default: base only, steps 1-4)
 #   --bed-temp TEMP    Bed temperature for temp calibration (default: 90)
 #   --min-temp TEMP    Minimum sensor temp (default: 40)
 #   --max-temp TEMP    Maximum sensor temp (default: 60)
@@ -78,7 +78,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Options:"
             echo "  --url URL            Moonraker URL (default: http://localhost:7125)"
-            echo "  --full               Run all 7 steps (default: base only, steps 1-4)"
+            echo "  --full               Run all 6 steps (default: base only, steps 1-4)"
             echo "  --bed-temp TEMP      Bed temp for temp calibration (default: 90)"
             echo "  --min-temp TEMP      Min sensor temp (default: 40)"
             echo "  --max-temp TEMP      Max sensor temp (default: 60)"
@@ -90,7 +90,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Examples:"
             echo "  $0                                   # Base calibration (steps 1-4)"
-            echo "  $0 --full --bed-temp 110             # Full 7-step, bed at 110C"
+            echo "  $0 --full --bed-temp 110             # Full 6-step, bed at 110C"
             echo "  $0 --full --bed-temp 110 --hotend-fan --twist-bed 60"
             echo "  $0 --full --level-cmd Z_TILT_ADJUST   # Voron Trident"
             echo "  $0 --full --no-level                  # Bedslingers"
@@ -249,10 +249,17 @@ level_and_wait() {
     success "$LEVEL_CMD complete"
 }
 
+# Clean and warm the nozzle before the taps, if calibrate_macros.cfg is included
+prep_arg() {
+    if curl -s "$MOONRAKER_URL/printer/objects/list" | grep -qF "gcode_macro _EDDYNG_TAP_PREP"; then
+        echo " PREP=_EDDYNG_TAP_PREP"
+    fi
+}
+
 # ─── Calibration steps ────────────────────────────────────────────────────
 
 step_1_setup() {
-    header "Step 1/7: Initial Sensor Setup"
+    header "Step 1/6: Initial Sensor Setup"
     echo ""
     echo -e "  This step requires ${BOLD}manual interaction${NC}."
     echo "  After homing, the nozzle moves to the bed center."
@@ -283,15 +290,15 @@ step_1_setup() {
     fi
 
     save_config_and_wait
-    success "Step 1/7 complete"
+    success "Step 1/6 complete"
 }
 
 step_2_optimize_dc() {
-    header "Step 2/7: Optimize Drive Current"
+    header "Step 2/6: Optimize Drive Current"
     info "This is fully automatic and takes ~2 minutes."
 
     home_and_wait
-    send_gcode_nowait "PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT"
+    send_gcode_nowait "PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT$(prep_arg)"
     wait_for_command "SAVE_CONFIG to persist" "$COMMAND_TIMEOUT"
 
     # Show results
@@ -302,15 +309,15 @@ step_2_optimize_dc() {
     echo ""
 
     save_config_and_wait
-    success "Step 2/7 complete"
+    success "Step 2/6 complete"
 }
 
 step_3_threshold() {
-    header "Step 3/7: Calibrate Tap Threshold"
+    header "Step 3/6: Calibrate Tap Threshold"
     info "This is fully automatic and takes ~2 minutes."
 
     home_and_wait
-    send_gcode_nowait "PROBE_EDDY_NG_CALIBRATE_THRESHOLD"
+    send_gcode_nowait "PROBE_EDDY_NG_CALIBRATE_THRESHOLD$(prep_arg)"
     wait_for_command "SAVE_CONFIG to persist" "$COMMAND_TIMEOUT"
 
     # Show results
@@ -321,35 +328,32 @@ step_3_threshold() {
     echo ""
 
     save_config_and_wait
-    success "Step 3/7 complete"
+    success "Step 3/6 complete"
 }
 
 step_4_verify() {
-    header "Step 4/7: Verification"
+    header "Step 4/6: Verification"
     info "Testing homing, tap, and probe accuracy."
 
     home_and_wait
 
-    info "Testing tap..."
-    send_gcode_nowait "PROBE_EDDY_NG_TAP"
-    wait_for_command "tap" 60 || sleep 15
+    send_gcode_nowait "PROBE_EDDY_NG_VERIFY$(prep_arg)"
+    wait_for_command "Coil: " "$COMMAND_TIMEOUT"
 
-    info "Testing probe accuracy..."
-    send_gcode_nowait "PROBE_EDDY_NG_PROBE_ACCURACY"
-    wait_for_command "probe accuracy" 120 || sleep 30
-
-    # Show results
-    echo ""
-    get_last_responses 15 | grep -iE "(range|standard deviation|median|maximum|minimum)" | while read -r line; do
+    if get_last_responses 5 | grep -qF "Verification FAILED"; then
+        get_last_responses 5 | grep -E "(Verification|Tap: |Coil: )" >&2
+        error "The probe is not ready. Fix the cause named above, then run this script again."
+        exit 1
+    fi
+    get_last_responses 5 | grep -E "(Tap: |Coil: )" | while read -r line; do
         info "$line"
     done
-    echo ""
 
-    success "Step 4/7 complete — base calibration done"
+    success "Step 4/6 complete — base calibration done"
 }
 
 step_5_temp_calibrate() {
-    header "Step 5/7: Temperature Compensation"
+    header "Step 5/6: Temperature Compensation"
     info "BED_TEMP=$BED_TEMP MIN_TEMP=$MIN_TEMP MAX_TEMP=$MAX_TEMP HOTEND_FAN=$HOTEND_FAN"
     info "This takes one to several hours. Do not touch the printer."
 
@@ -361,11 +365,11 @@ step_5_temp_calibrate() {
     wait_for_command "SAVE_CONFIG to persist" "$TEMP_CAL_TIMEOUT"
 
     save_config_and_wait
-    success "Step 5/7 complete"
+    success "Step 5/6 complete"
 }
 
 step_6_axis_twist() {
-    header "Step 6/7: Axis Twist Compensation"
+    header "Step 6/6: Axis Twist Compensation"
     info "AXIS=BOTH BED_TEMP=$TWIST_BED_TEMP HOTEND_TEMP=$TWIST_HOTEND_TEMP"
 
     home_and_wait
@@ -377,7 +381,7 @@ step_6_axis_twist() {
     local cmd="PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=BOTH SAMPLE_COUNT=7 BED_TEMP=$TWIST_BED_TEMP HOTEND_TEMP=$TWIST_HOTEND_TEMP"
     send_gcode_nowait "$cmd"
     # The command only measures. Store the result here, because the restart
-    # in step 7 would discard it - but only when it is worth compensating.
+    # of a later calibration would discard it - but only when it is worth compensating.
     wait_for_command "Nothing has been changed yet" "$TWIST_TIMEOUT"
 
     if get_last_responses 5 | grep -qF "PROBE_EDDY_NG_AXIS_TWIST_SAVE"; then
@@ -386,38 +390,14 @@ step_6_axis_twist() {
     else
         info "Twist is below 0.02 mm, nothing to compensate"
     fi
-    success "Step 6/7 complete"
-}
-
-step_7_backlash() {
-    header "Step 7/7: Backlash Estimation"
-    info "This is fully automatic and takes ~2 minutes."
-
-    home_and_wait
-    level_and_wait
-    # Re-home Z after QGL
-    send_gcode_nowait "G28 Z"
-    sleep 5
-
-    send_gcode_nowait "PROBE_EDDY_NG_ESTIMATE_BACKLASH CALIBRATE=1"
-    wait_for_command "SAVE_CONFIG to persist" "$COMMAND_TIMEOUT"
-
-    # Show results
-    echo ""
-    get_last_responses 10 | grep -iE "(backlash|measured|compensation)" | while read -r line; do
-        info "$line"
-    done
-    echo ""
-
-    save_config_and_wait
-    success "Step 7/7 complete"
+    success "Step 6/6 complete"
 }
 
 # ─── Main ─────────────────────────────────────────────────────────────────
 
 main() {
     if [ "$FULL_CALIBRATION" -eq 1 ]; then
-        header "eddy-ng Full Calibration (7 steps)"
+        header "eddy-ng Full Calibration (6 steps)"
     else
         header "eddy-ng Base Calibration (4 steps)"
     fi
@@ -441,14 +421,13 @@ main() {
     step_4_verify
 
     if [ "$FULL_CALIBRATION" -eq 1 ]; then
-        # Advanced calibration (steps 5-7)
+        # Advanced calibration (steps 5-6)
         step_5_temp_calibrate
         step_6_axis_twist
-        step_7_backlash
 
-        header "Full Calibration Complete! (7/7)"
+        header "Full Calibration Complete! (6/6)"
     else
-        header "Base Calibration Complete! (4/7)"
+        header "Base Calibration Complete! (4/6)"
     fi
 
     echo ""
@@ -461,12 +440,11 @@ main() {
     echo ""
 
     if [ "$FULL_CALIBRATION" -eq 0 ]; then
-        echo "Optional advanced calibration (steps 5-7):"
+        echo "Optional advanced calibration (steps 5-6):"
         echo "  $0 --full --bed-temp 110"
         echo "  Or run individual macros:"
         echo "  - EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70"
         echo "  - EDDYNG_CAL_TWIST BED_TEMP=60 HOTEND_TEMP=150"
-        echo "  - EDDYNG_CAL_BACKLASH"
         echo ""
     fi
 }

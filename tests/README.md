@@ -534,3 +534,21 @@ ausgecheckten Repo auf dem Drucker und bewegt nichts:
 ```bash
 ~/klippy-env/bin/python tests/check_axis_twist.py
 ```
+
+## `check_calibration_runs.py` und `check_tap_calibration.py`
+
+Laufen im Repo auf dem Drucker und bewegen nichts:
+
+```bash
+~/klippy-env/bin/python tests/check_calibration_runs.py
+~/klippy-env/bin/python tests/check_tap_calibration.py
+```
+
+`check_calibration_runs.py` faehrt Z-Offset-, PID- und Dock-Lauf aus `offset.py`
+gegen Attrappen: alte `gcode_z_offset`-Werte nach einem Abbruch, Drift des
+Referenztools, keine vorgemerkten PID-Werte fuer SAVE_CONFIG, und der
+Wechseltest am Dock (Reihenfolge, Parameter, Abbruch ohne Speichern).
+`check_tap_calibration.py` prueft Threshold-Suche mit Reserve,
+`PROBE_EDDY_NG_VERIFY` und dass vor den Taps gereinigt und danach die Heizung
+abgeschaltet wird. Was beide **nicht** zeigen: dass die Mechanik am Dock und
+die Grenzwerte an der echten Sonde passen.
