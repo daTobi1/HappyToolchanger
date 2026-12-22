@@ -45,7 +45,8 @@ MOONRAKER_URL="${MOONRAKER_URL:-http://localhost:7125}"
 RESTART_TIMEOUT=60
 COMMAND_POLL_INTERVAL=3
 COMMAND_TIMEOUT=600
-TEMP_CAL_TIMEOUT=3600  # 60 minutes for temp calibration
+TEMP_CAL_TIMEOUT=14400  # 4 hours: three heating and cooling cycles
+TWIST_TIMEOUT=3600      # heating, 5 minutes of soaking and up to 14 points
 
 FULL_CALIBRATION=0
 BED_TEMP=90
@@ -350,7 +351,7 @@ step_4_verify() {
 step_5_temp_calibrate() {
     header "Step 5/7: Temperature Compensation"
     info "BED_TEMP=$BED_TEMP MIN_TEMP=$MIN_TEMP MAX_TEMP=$MAX_TEMP HOTEND_FAN=$HOTEND_FAN"
-    info "This takes 30-60 minutes. Do not touch the printer."
+    info "This takes one to several hours. Do not touch the printer."
 
     home_and_wait
     level_and_wait
@@ -375,9 +376,16 @@ step_6_axis_twist() {
 
     local cmd="PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=BOTH SAMPLE_COUNT=7 BED_TEMP=$TWIST_BED_TEMP HOTEND_TEMP=$TWIST_HOTEND_TEMP"
     send_gcode_nowait "$cmd"
-    wait_for_command "SAVE_CONFIG to persist" "$COMMAND_TIMEOUT"
+    # The command only measures. Store the result here, because the restart
+    # in step 7 would discard it - but only when it is worth compensating.
+    wait_for_command "Nothing has been changed yet" "$TWIST_TIMEOUT"
 
-    save_config_and_wait
+    if get_last_responses 5 | grep -qF "PROBE_EDDY_NG_AXIS_TWIST_SAVE"; then
+        send_gcode "PROBE_EDDY_NG_AXIS_TWIST_SAVE"
+        save_config_and_wait
+    else
+        info "Twist is below 0.02 mm, nothing to compensate"
+    fi
     success "Step 6/7 complete"
 }
 
