@@ -183,5 +183,32 @@ for noise, name in ((spread(0), "Taps"), (lambda t, n: 1 / 0, "Tap-Fehler")):
           order == [False] * 3 and s.taps and all(h for _, h in s.taps) and not s.hot,
           (order, s.taps[:3], s.hot))
 
+# ── Temperaturlauf: Abkuehlen im geschlossenen Bauraum ───────────────────
+
+clock = [0.0]
+real_time = pm.time
+pm.time = types.SimpleNamespace(time=lambda: clock[0])
+
+
+def cool(start, rate, floor):
+    """Kuehlt mit rate Grad/min bis floor; liefert Endtemperatur, Minuten."""
+    s = make(spread(0))
+    clock[0] = 0.0
+    now = lambda: max(floor, start - rate * clock[0] / 60.0)
+    s.e._reactor = types.SimpleNamespace(
+        monotonic=lambda: clock[0], pause=lambda t: clock.__setitem__(0, clock[0] + 2.0))
+    s.e._get_coil_temperature = now
+    msg = error_of(lambda: s.e._wait_for_temperature(37, "cool", 3600.0, settle_for=45, settle_after=1200.0))
+    return msg, now(), clock[0] / 60.0
+
+
+msg, temp, minutes = cool(60, 2.0, 25)
+check("Abkuehlen: schnell -> bis zum Ziel", msg is None and temp <= 37 and minutes < 13, (msg, temp, minutes))
+msg, temp, minutes = cool(60, 0.8, 39)
+check("Abkuehlen: langsam -> nach 20 min reichen 45 Grad", msg is None and 43 < temp <= 45 and 19 < minutes < 21, (msg, temp, minutes))
+msg, temp, minutes = cool(60, 0.8, 50)
+check("Abkuehlen: bleibt es heiss, bricht der Lauf ab", bool(msg) and "timeout" in msg, msg)
+pm.time = real_time
+
 print("\n%d FAILED" % failures if failures else "\nall ok")
 sys.exit(1 if failures else 0)

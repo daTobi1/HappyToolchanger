@@ -2866,8 +2866,13 @@ class ProbeEddy:
             toolhead.manual_move([None, None, cooldown_z], self.params.lift_speed)
             toolhead.wait_moves()
 
-            # Wait for cooldown (tolerance +2C, longer timeout for large beds)
-            self._wait_for_temperature(min_temp + 2, direction="cool", timeout=2400.0)
+            # Large beds in a closed chamber need far more than half an hour
+            # for the last degrees. A later start only shortens this height's
+            # temperature range, so settle for less after 20 minutes.
+            self._wait_for_temperature(
+                min_temp + 2, direction="cool", timeout=3600.0,
+                settle_for=min(min_temp + 10, max_temp - 15), settle_after=1200.0,
+            )
 
             # Heatup phase — lower to measurement height
             self._log_msg(f"Heating bed to {bed_temp:.0f}C...")
@@ -3141,8 +3146,13 @@ class ProbeEddy:
         )
 
     def _wait_for_temperature(self, target: float, direction: str = "heat",
-                              timeout: float = 600.0):
-        """Wait for coil temperature to reach target."""
+                              timeout: float = 600.0,
+                              settle_for: Optional[float] = None, settle_after: float = 0.0):
+        """Wait for coil temperature to reach target.
+
+        When cooling, settle_for is accepted instead once settle_after
+        seconds have passed.
+        """
         reactor = self._reactor
         start = time.time()
         none_count = 0
@@ -3167,6 +3177,12 @@ class ProbeEddy:
             if direction == "heat" and temp >= target:
                 return
             if direction == "cool" and temp <= target:
+                return
+            if (
+                direction == "cool" and settle_for is not None
+                and temp <= settle_for and time.time() - start > settle_after
+            ):
+                self._log_msg(f"  Cooling is slow, continuing at {temp:.1f}C")
                 return
 
             if time.time() - start > timeout:
