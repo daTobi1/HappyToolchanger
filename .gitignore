@@ -39,3 +39,6 @@ Thumbs.db
 
 # Superpowers brainstorming
 .superpowers/
+
+# Alte Drucker-Configs: nur lokal, Repo ist oeffentlich
+docs/backups/
