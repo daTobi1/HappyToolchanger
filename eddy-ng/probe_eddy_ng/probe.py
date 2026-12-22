@@ -42,6 +42,7 @@ from .endstop import ProbeEddyEndstopWrapper
 from .scanning import ProbeEddyScanningProbe, ProbeEddyHomingSession
 from .bed_mesh_helper import BedMeshScanHelper, bed_mesh_ProbeManager_start_probe_override
 from .alpha_beta_filter import AlphaBetaFilter
+from .axis_twist import AxisTwist, AxisTwistModel, compute_axis_twist, reachable_range
 from .temperature_compensation import (
     TemperatureCompensationModel, TempCompCoefficients,
     fit_temperature_model, load_temp_comp_from_config,
@@ -165,8 +166,15 @@ class ProbeEddy:
         # runtime configurable
         self._tap_adjust_z = self.params.tap_adjust_z
 
+        # Axis twist compensation, and the last measurement not yet saved
+        self._axis_twist = AxisTwistModel.load(config)
+        self._twist_result: Optional[AxisTwistModel] = None
+
         # Temperature compensation
         self._temp_comp: Optional[TemperatureCompensationModel] = None
+        # Sensor the model was fitted against. Models from before this option
+        # existed were fitted against the bed temperature and keep using it.
+        self._temp_comp_sensor: Optional[str] = config.get("temperature_compensation_sensor", None)
         tc = load_temp_comp_from_config(config)
         if tc is not None:
             self._temp_comp = TemperatureCompensationModel(tc)
@@ -317,7 +325,17 @@ class ProbeEddy:
         gcode.register_command(
             "PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE",
             self.cmd_AXIS_TWIST_CALIBRATE,
-            "Calibrate axis twist compensation using tap (fully automatic)",
+            "Measure axis twist: coil against nozzle at the same bed points",
+        )
+        gcode.register_command(
+            "PROBE_EDDY_NG_AXIS_TWIST_SAVE",
+            self.cmd_AXIS_TWIST_SAVE,
+            self.cmd_AXIS_TWIST_SAVE_help,
+        )
+        gcode.register_command(
+            "PROBE_EDDY_NG_CHECK_TOOL",
+            self.cmd_CHECK_TOOL,
+            self.cmd_CHECK_TOOL_help,
         )
         gcode.register_command(
             "PROBE_EDDY_NG_STREAM",
@@ -2629,6 +2647,38 @@ class ProbeEddy:
             )
 
     def cmd_TEMPERATURE_CALIBRATE(self, gcmd: GCodeCommand):
+        self._require_probe_tool()
+        old_sensor = self._temp_comp_sensor
+        self._temp_comp_sensor = self._find_coil_sensor()
+        if self._temp_comp_sensor is None:
+            self._log_warning(
+                "No [temperature_sensor] on the probe's MCU found, using the bed temperature. "
+                "That follows the coil only loosely."
+            )
+        else:
+            self._log_msg(f"Using {self._temp_comp_sensor} as coil temperature")
+        done = False
+        try:
+            self._run_temperature_calibration(gcmd)
+            done = True
+        finally:
+            if not done:
+                self._temp_comp_sensor = old_sensor
+            if not self._printer.is_shutdown():
+                self._gcode.run_script_from_command("M140 S0\nM104 S0\nM106 S0")
+
+    def _find_coil_sensor(self) -> Optional[str]:
+        """Name of the thermistor wired to the probe's own MCU, if any."""
+        settings = self._printer.lookup_object("configfile").get_status(self._reactor.monotonic())["settings"]
+        mcu_name = settings.get(self._full_name.lower(), {}).get("i2c_mcu")
+        if not mcu_name:
+            return None
+        for section, options in settings.items():
+            if section.startswith("temperature_sensor ") and str(options.get("sensor_pin", "")).startswith(f"{mcu_name}:"):
+                return section
+        return None
+
+    def _run_temperature_calibration(self, gcmd: GCodeCommand):
         """Calibrate temperature compensation model.
 
         Heats the bed and collects frequency-temperature data at multiple
@@ -2679,7 +2729,7 @@ class ProbeEddy:
                           f"height {height:.0f} mm ---")
 
             # Cooldown phase — raise probe high for faster cooling
-            cooldown_z = max(height, 15.0)
+            cooldown_z = max(height, 50.0)
             self._log_msg(f"Cooling down (Z={cooldown_z:.0f}mm)...")
             gcode.run_script_from_command("M140 S0")     # bed off
             gcode.run_script_from_command("M106 S255")   # part fan on
@@ -2689,7 +2739,7 @@ class ProbeEddy:
             toolhead.wait_moves()
 
             # Wait for cooldown (tolerance +2C, longer timeout for large beds)
-            self._wait_for_temperature(min_temp + 2, direction="cool", timeout=1200.0)
+            self._wait_for_temperature(min_temp + 2, direction="cool", timeout=2400.0)
 
             # Heatup phase — lower to measurement height
             self._log_msg(f"Heating bed to {bed_temp:.0f}C...")
@@ -2706,10 +2756,11 @@ class ProbeEddy:
             sampler = self._sampler
 
             try:
-                self._wait_for_temperature(min_temp - 1, direction="heat")
+                self._wait_for_temperature(min_temp - 1, direction="heat", timeout=1800.0)
 
                 self._log_msg(f"Collecting data {min_temp:.0f}-{max_temp:.0f}C...")
                 last_log = time.time()
+                peak_temp, peak_time = 0.0, reactor.monotonic()
 
                 while True:
                     reactor.pause(reactor.monotonic() + 0.25)
@@ -2723,6 +2774,18 @@ class ProbeEddy:
                     if temp is not None and temp >= max_temp:
                         break
 
+                    # The coil may level off below MAX_TEMP
+                    if temp is not None and temp > peak_temp + 0.5:
+                        peak_temp, peak_time = temp, reactor.monotonic()
+                    elif reactor.monotonic() - peak_time > 240.0:
+                        if peak_temp < min_temp + 10.0:
+                            raise self._printer.command_error(
+                                f"Coil levels off at {peak_temp:.1f}C, too close to MIN_TEMP. "
+                                "Raise BED_TEMP or lower MIN_TEMP."
+                            )
+                        self._log_msg(f"  Coil levels off at {peak_temp:.1f}C, using data up to there")
+                        break
+
                     if time.time() - last_log > 30.0:
                         self._log_msg(f"  Temp: {temp:.1f}C, "
                                       f"{len(samples)} samples")
@@ -2734,11 +2797,6 @@ class ProbeEddy:
             self._log_msg(f"  Collected {len(samples)} samples at "
                           f"height {height:.0f} mm")
             data_per_height[height] = samples
-
-        # Turn off heaters and fans
-        gcode.run_script_from_command("M140 S0")
-        gcode.run_script_from_command("M104 S0")
-        gcode.run_script_from_command("M106 S0")
 
         # Fit model
         self._log_msg("Fitting temperature compensation model...")
@@ -2756,302 +2814,203 @@ class ProbeEddy:
         self._temp_comp = TemperatureCompensationModel(coeff)
         configfile = self._printer.lookup_object("configfile")
         save_temp_comp_to_config(configfile, self._full_name, coeff)
+        if self._temp_comp_sensor is not None:
+            configfile.set(self._full_name, "temperature_compensation_sensor", self._temp_comp_sensor)
         self._log_msg(
             "Temperature compensation model saved.\n"
             "Use SAVE_CONFIG to persist."
         )
 
-    def cmd_AXIS_TWIST_CALIBRATE(self, gcmd: GCodeCommand):
-        """Calibrate axis twist compensation using tap.
+    cmd_CHECK_TOOL_help = "Fail unless the mounted tool is the one that carries this probe"
 
-        Taps at multiple points along X or Y axis to measure Z variation
-        caused by gantry twist, then saves the compensation values to
-        [axis_twist_compensation].
+    def cmd_CHECK_TOOL(self, gcmd: GCodeCommand):
+        self._require_probe_tool()
 
-        AXIS=X (default): probes along X at constant Y
-        AXIS=Y: probes along Y at constant X
-        AXIS=BOTH: runs X first, then Y, saves both
+    def _require_probe_tool(self):
+        """On a toolchanger, refuse to run with a tool that has no coil.
+
+        Without the coil at the bed a tap is never detected and the nozzle
+        would be driven down to tap_target_z.
         """
-        if not self._z_homed():
-            raise self._printer.command_error("Must home all axes first (G28)")
-
-        axis = gcmd.get("AXIS", "X").upper()
-        if axis not in ("X", "Y", "BOTH"):
+        tpe = self._printer.lookup_object("tool_probe_endstop", None)
+        if tpe is None:
+            return
+        self._gcode.run_script_from_command("DETECT_ACTIVE_TOOL_PROBE")
+        tool_probe = tpe.active_probe
+        if tool_probe is None:
+            raise self._printer.command_error("No tool detected. Mount the tool that carries the eddy probe.")
+        probes = [tool_probe.get_z_probe_for(op) for op in ("default", "home", "mesh")]
+        if not any(p is self for p in probes):
             raise self._printer.command_error(
-                f"AXIS must be X, Y, or BOTH (got: {axis})"
+                f"T{tool_probe.tool} is mounted, but it does not carry {self._full_name}. "
+                "Mount the tool with the eddy probe first."
             )
-        sample_count = gcmd.get_int("SAMPLE_COUNT", 7, minval=3, maxval=20)
-        samples_per_point = gcmd.get_int("SAMPLES", self.params.tap_samples, minval=1)
+
+    def cmd_AXIS_TWIST_CALIBRATE(self, gcmd: GCodeCommand):
+        """Measure axis twist: coil against nozzle at the same bed points.
+
+        Only measures. PROBE_EDDY_NG_AXIS_TWIST_SAVE stores the last result.
+        PREP names a macro that runs after the bed is hot (homing, leveling,
+        nozzle cleaning). All heaters set here go off again, also on error.
+        """
+        axis = gcmd.get("AXIS", "BOTH").upper()
+        if axis not in ("X", "Y", "BOTH"):
+            raise self._printer.command_error(f"AXIS must be X, Y, or BOTH (got: {axis})")
         bed_temp = gcmd.get_float("BED_TEMP", 0.0, minval=0.0)
-        hotend_temp = gcmd.get_float("HOTEND_TEMP", 0.0, minval=0.0)
+        hotend_temp = gcmd.get_float("HOTEND_TEMP", 0.0, minval=0.0, maxval=170.0)
+        soak = gcmd.get_float("SOAK", 300.0, minval=0.0)
+        prep = gcmd.get("PREP", "")
 
         gcode = self._gcode
+        self._twist_result = None
+        self._require_probe_tool()
 
-        # Heat to print temperature if requested
-        if bed_temp > 0 or hotend_temp > 0:
-            self._log_msg("Heating to print temperature for axis twist calibration...")
+        try:
             if bed_temp > 0:
-                self._log_msg(f"  Bed: {bed_temp:.0f}C")
+                self._log_msg(f"Heating bed to {bed_temp:.0f}C, then soaking for {soak:.0f}s")
                 gcode.run_script_from_command(f"M190 S{bed_temp:.0f}")
+                self._reactor.pause(self._reactor.monotonic() + soak)
+            if prep:
+                gcode.run_script_from_command(prep)
+                self._require_probe_tool()
+            if not (self._xy_homed() and self._z_homed()):
+                raise self._printer.command_error("Must home all axes first (G28)")
             if hotend_temp > 0:
-                if hotend_temp > 170:
-                    self._log_msg(
-                        f"  WARNING: Hotend {hotend_temp:.0f}C may cause ooze. "
-                        f"Consider using 150C max."
-                    )
-                self._log_msg(f"  Hotend: {hotend_temp:.0f}C")
                 gcode.run_script_from_command(f"M109 S{hotend_temp:.0f}")
-            # Thermal soak — let frame expand consistently
-            self._log_msg("Thermal soak (60s)...")
-            self._reactor.pause(self._reactor.monotonic() + 60.0)
-            self._log_msg("Thermal soak complete, starting calibration.")
 
-        axes_to_run = ["X", "Y"] if axis == "BOTH" else [axis]
-        all_results = {}
-
-        for current_axis in axes_to_run:
-            result = self._run_axis_twist_for_axis(
-                gcmd, current_axis, sample_count, samples_per_point
-            )
-            all_results[current_axis] = result
-
-        # Save to config
-        configfile = self._printer.lookup_object("configfile")
-
-        if "X" in all_results:
-            r = all_results["X"]
-            comp_str = ", ".join(f"{c:.6f}" for c in r["compensations"])
-            configfile.set("axis_twist_compensation", "z_compensations", comp_str)
-            configfile.set("axis_twist_compensation",
-                           "calibrate_start_x", f"{r['start']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "calibrate_end_x", f"{r['end']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "calibrate_y", f"{r['fixed_pos']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "compensation_start_x", f"{r['start']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "compensation_end_x", f"{r['end']:.1f}")
-
-        if "Y" in all_results:
-            r = all_results["Y"]
-            comp_str = ", ".join(f"{c:.6f}" for c in r["compensations"])
-            configfile.set("axis_twist_compensation",
-                           "zy_compensations", comp_str)
-            configfile.set("axis_twist_compensation",
-                           "calibrate_start_y", f"{r['start']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "calibrate_end_y", f"{r['end']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "calibrate_x", f"{r['fixed_pos']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "compensation_start_y", f"{r['start']:.1f}")
-            configfile.set("axis_twist_compensation",
-                           "compensation_end_y", f"{r['end']:.1f}")
-
-        # Turn off heaters if we heated
-        if bed_temp > 0 or hotend_temp > 0:
-            gcode.run_script_from_command("M140 S0")
-            gcode.run_script_from_command("M104 S0")
-            self._log_msg("Heaters turned off.")
-
-        self._log_msg(
-            "\nAxis twist compensation saved.\n"
-            "Use SAVE_CONFIG to persist."
-        )
-
-    def _run_axis_twist_for_axis(
-        self, gcmd: GCodeCommand, axis: str,
-        sample_count: int, samples_per_point: int
-    ) -> dict:
-        """Run axis twist calibration for a single axis (X or Y)."""
-        center_x, center_y = self._get_bed_center()
-
-        # Determine start/end and fixed position for this axis
-        start = end = fixed_pos = None
-
-        # Try to read from [axis_twist_compensation] config
-        try:
-            atc = self._printer.lookup_object("axis_twist_compensation", None)
-            if atc is not None:
-                if axis == "X":
-                    if hasattr(atc, 'calibrate_start_x'):
-                        start = atc.calibrate_start_x
-                    if hasattr(atc, 'calibrate_end_x'):
-                        end = atc.calibrate_end_x
-                    if hasattr(atc, 'calibrate_y'):
-                        fixed_pos = atc.calibrate_y
-                else:
-                    if hasattr(atc, 'calibrate_start_y'):
-                        start = atc.calibrate_start_y
-                    if hasattr(atc, 'calibrate_end_y'):
-                        end = atc.calibrate_end_y
-                    if hasattr(atc, 'calibrate_x'):
-                        fixed_pos = atc.calibrate_x
-        except Exception:
-            pass
-
-        # Fall back to bed_mesh boundaries
-        if start is None or end is None:
-            try:
-                bm = self._printer.lookup_object("bed_mesh")
-                bmc = bm.bmc
-                if hasattr(bmc, 'mesh_min') and hasattr(bmc, 'mesh_max'):
-                    idx = 0 if axis == "X" else 1
-                    start = start or bmc.mesh_min[idx]
-                    end = end or bmc.mesh_max[idx]
-            except Exception:
-                pass
-
-        # Fixed position defaults to bed center on the other axis
-        if fixed_pos is None:
-            fixed_pos = center_y if axis == "X" else center_x
-
-        # Fall back to kinematics range
-        if start is None or end is None:
-            th = self._printer.lookup_object("toolhead")
-            kin = th.get_kinematics()
-            rail_idx = 0 if axis == "X" else 1
-            rail_range = kin.rails[rail_idx].get_range()
-            start = start or (rail_range[0] + 20.0)
-            end = end or (rail_range[1] - 20.0)
-
-        # Allow GCode parameter overrides
-        if axis == "X":
-            start = gcmd.get_float("START_X", start)
-            end = gcmd.get_float("END_X", end)
-            fixed_pos = gcmd.get_float("Y", fixed_pos)
-        else:
-            start = gcmd.get_float("START_Y", start)
-            end = gcmd.get_float("END_Y", end)
-            fixed_pos = gcmd.get_float("X", fixed_pos)
-
-        if end <= start:
-            raise self._printer.command_error(
-                f"END_{axis} ({end}) must be greater than START_{axis} ({start})"
-            )
-
-        # Generate evenly spaced positions
-        interval = (end - start) / (sample_count - 1)
-        points = [start + i * interval for i in range(sample_count)]
-
-        fixed_label = "Y" if axis == "X" else "X"
-        self._log_msg(
-            f"\n{'='*50}\n"
-            f"Axis twist calibration ({axis}): {sample_count} points from "
-            f"{axis}={start:.0f} to {axis}={end:.0f} at "
-            f"{fixed_label}={fixed_pos:.0f}"
-        )
-
-        toolhead = self._toolhead
-        tap_results = []
-
-        # Build tap config once
-        tapcfg = ProbeEddy.TapConfig(
-            mode=self.params.tap_mode,
-            threshold=self.params.tap_threshold,
-        )
-        if tapcfg.mode == "butter":
-            if self.params.is_default_butter_config() and self._sensor._data_rate == 250:
-                tapcfg.sos = [
-                    [0.046131802093312926, 0.09226360418662585, 0.046131802093312926, 1.0, -1.3297767184682712, 0.5693902189294331],
-                    [1.0, -2.0, 1.0, 1.0, -1.845000600983779, 0.8637525213328747],
-                ]
-            elif self.params.is_default_butter_config() and self._sensor._data_rate == 500:
-                tapcfg.sos = [
-                    [0.013359200027856505, 0.02671840005571301, 0.013359200027856505, 1.0, -1.686278256753083, 0.753714473246724],
-                    [1.0, -2.0, 1.0, 1.0, -1.9250515947328444, 0.9299234737648037],
-                ]
-            elif scipy:
-                tapcfg.sos = scipy.signal.butter(
-                    self.params.tap_butter_order,
-                    [self.params.tap_butter_lowcut, self.params.tap_butter_highcut],
-                    btype="bandpass",
-                    fs=self._sensor._data_rate,
-                    output="sos",
-                ).tolist()
-
-        orig_drive_current = self._sensor.get_drive_current()
-        try:
-            self._sensor.set_drive_current(self._tap_drive_current)
-
-            for i, pos in enumerate(points):
-                nozzle_x = pos if axis == "X" else fixed_pos
-                nozzle_y = fixed_pos if axis == "X" else pos
-
-                self._log_msg(
-                    f"Point {i+1}/{sample_count}: {axis}={pos:.1f} "
-                    f"(nozzle at {nozzle_x:.1f}, {nozzle_y:.1f})"
-                )
-
-                toolhead.manual_move(
-                    [nozzle_x, nozzle_y, self.params.tap_start_z + 2.0],
-                    self.params.move_speed
-                )
-                toolhead.wait_moves()
-
-                point_results = []
-                max_attempts = samples_per_point + 2
-
-                for attempt in range(max_attempts):
-                    tap = self.do_one_tap(
-                        start_z=self.params.tap_start_z,
-                        target_z=self.params.tap_target_z,
-                        tap_speed=self.params.tap_speed,
-                        lift_speed=self.params.lift_speed,
-                        tapcfg=tapcfg,
-                    )
-                    if tap.error:
-                        self._log_msg(
-                            f"  Tap attempt {attempt+1} failed: {tap.error}"
-                        )
-                        continue
-                    point_results.append(tap.probe_z)
-                    if len(point_results) >= samples_per_point:
-                        break
-
-                if len(point_results) < 1:
-                    raise self._printer.command_error(
-                        f"All tap attempts failed at point {i+1} "
-                        f"({axis}={pos:.1f})"
-                    )
-
-                median_z = float(np.median(point_results))
-                stddev = (float(np.std(point_results))
-                          if len(point_results) > 1 else 0.0)
-                self._log_msg(
-                    f"  Result: Z={median_z:.4f} (stddev={stddev:.4f}, "
-                    f"{len(point_results)} samples)"
-                )
-                tap_results.append(median_z)
-
+            result = AxisTwistModel()
+            for current_axis in ("X", "Y") if axis == "BOTH" else (axis,):
+                result.axes[current_axis] = self._measure_axis_twist(gcmd, current_axis)
         finally:
-            self._sensor.set_drive_current(orig_drive_current)
-            self._endstop_wrapper.tap_config = None
-            toolhead.manual_move(
-                [None, None, self.params.tap_start_z + 5.0],
-                self.params.lift_speed
+            if (bed_temp > 0 or hotend_temp > 0 or prep) and not self._printer.is_shutdown():
+                gcode.run_script_from_command("M140 S0\nM104 S0")
+
+        self._twist_result = result
+        largest = max(max(t.values) - min(t.values) for t in result.axes.values())
+        if largest < 0.020:
+            verdict = "That is within what the mesh can resolve; compensation is probably not needed."
+        else:
+            verdict = "To use it, run PROBE_EDDY_NG_AXIS_TWIST_SAVE followed by SAVE_CONFIG."
+        self._log_msg(f"Largest twist: {largest:.4f} mm. {verdict} Nothing has been changed yet.")
+
+    cmd_AXIS_TWIST_SAVE_help = "Store the last axis twist measurement (needs SAVE_CONFIG)"
+
+    def cmd_AXIS_TWIST_SAVE(self, gcmd: GCodeCommand):
+        if self._twist_result is None:
+            raise self._printer.command_error("No axis twist measurement since the last restart")
+        self._twist_result.save(self._printer.lookup_object("configfile"), self._full_name)
+        self._axis_twist.axes.update(self._twist_result.axes)
+        self._log_msg("Axis twist compensation active. Use SAVE_CONFIG to keep it.")
+
+    def _measure_axis_twist(self, gcmd: GCodeCommand, axis: str) -> AxisTwist:
+        idx = 0 if axis == "X" else 1
+        other = 1 - idx
+        offsets = (self.params.x_offset, self.params.y_offset)
+        center = self._get_bed_center()
+
+        # Limits come from the config: an adaptive mesh changes bed_mesh's own
+        mesh = self._bed_mesh_helper
+        rail = self._toolhead.get_kinematics().rails[idx].get_range()
+        start, end = reachable_range(
+            (mesh._x_min, mesh._y_min)[idx], (mesh._x_max, mesh._y_max)[idx],
+            rail[0], rail[1], offsets[idx],
+        )
+        start = gcmd.get_float(f"START_{axis}", start)
+        end = gcmd.get_float(f"END_{axis}", end)
+        fixed = gcmd.get_float("Y" if axis == "X" else "X", center[other])
+        count = gcmd.get_int("SAMPLE_COUNT", 7, minval=3, maxval=20)
+        if end <= start:
+            raise self._printer.command_error(f"END_{axis} ({end}) must be greater than START_{axis} ({start})")
+
+        points = [float(p) for p in np.linspace(start, end, count)]
+        self._log_msg(
+            f"Axis twist {axis}: {count} points from {start:.0f} to {end:.0f} "
+            f"at {'Y' if axis == 'X' else 'X'}={fixed:.0f}"
+        )
+
+        coil, nozzle, times = [], [], []
+        # The first point is measured again at the end to catch sensor drift
+        for pos in points + points[:1]:
+            bed = [0.0, 0.0]
+            bed[idx], bed[other] = pos, fixed
+            coil_z, nozzle_z = self._measure_coil_and_nozzle(gcmd, bed, offsets)
+            self._log_msg(
+                f"  {axis}={pos:.1f}: coil {coil_z:.4f}, nozzle {nozzle_z:.4f}, "
+                f"difference {coil_z - nozzle_z:+.4f}"
             )
+            coil.append(coil_z)
+            nozzle.append(nozzle_z)
+            times.append(self._reactor.monotonic())
 
-        # Compute compensations: normalize to average
-        avg_z = float(np.mean(tap_results))
-        compensations = [avg_z - z for z in tap_results]
+        twist, drift = compute_axis_twist(
+            points, coil[:-1], nozzle[:-1], times[:-1], (coil[-1], nozzle[-1], times[-1]), center[idx]
+        )
+        max_drift = gcmd.get_float("MAX_DRIFT", 0.050, above=0.0)
+        if abs(drift) > max_drift:
+            raise self._printer.command_error(
+                f"Axis twist {axis}: first point drifted by {drift:+.4f} mm (limit {max_drift:.3f}). "
+                "Soak longer (SOAK=) and check that the nozzle is clean."
+            )
+        self._log_msg(
+            f"Axis twist {axis}: total {max(twist.values) - min(twist.values):.4f} mm, "
+            f"drift {drift:+.4f} mm (removed), correction: "
+            + ", ".join(f"{v:+.4f}" for v in twist.values)
+        )
+        return twist
 
-        self._log_msg(f"\nAxis twist compensation results ({axis}):")
-        for i, (pos, comp) in enumerate(zip(points, compensations)):
-            self._log_msg(f"  {axis}={pos:.0f}: {comp:+.4f} mm")
+    def _measure_coil_and_nozzle(self, gcmd: GCodeCommand, bed: List[float], offsets) -> Tuple[float, float]:
+        """Bed height at one bed point, once with the coil and once by tap."""
+        th = self._toolhead
+        travel_z = self.params.tap_start_z + 2.0
+        samples = gcmd.get_int("SAMPLES", 4, minval=2)
+        max_samples = gcmd.get_int("MAX_SAMPLES", samples + 6, minval=samples)
+        stddev_limit = gcmd.get_float("SAMPLES_STDDEV", self.params.tap_samples_stddev, above=0.0)
 
-        total_twist = max(compensations) - min(compensations)
-        self._log_msg(f"Total {axis} twist: {total_twist:.4f} mm")
+        try:
+            # Coil over the point, approached from above like a mesh scan
+            self.reset_drive_current()
+            th.manual_move([None, None, travel_z], self.params.lift_speed)
+            th.manual_move([bed[0] - offsets[0], bed[1] - offsets[1], None], self.params.move_speed)
+            th.manual_move([None, None, self.params.home_trigger_height], self.params.probe_speed)
+            th.dwell(0.250)
+            th.wait_moves()
+            reading = self.probe_static_height(duration=0.300)
+            if not reading.valid:
+                raise self._printer.command_error(f"No coil reading at {bed[0]:.1f}, {bed[1]:.1f}")
+            coil_z = th.get_position()[2] - reading.value
 
-        return {
-            "axis": axis,
-            "start": start,
-            "end": end,
-            "fixed_pos": fixed_pos,
-            "compensations": compensations,
-            "total_twist": total_twist,
-        }
+            # Nozzle over the same point
+            th.manual_move([None, None, travel_z], self.params.lift_speed)
+            th.manual_move([bed[0], bed[1], None], self.params.move_speed)
+            th.wait_moves()
+            self.reset_drive_current(tap=True)
+            tapcfg = self._build_tap_config(self.params.tap_mode, self.params.tap_threshold)
+            taps, last_error, stddev = [], None, None
+            for _ in range(max_samples):
+                tap = self.do_one_tap(
+                    start_z=self.params.tap_start_z,
+                    target_z=self.params.tap_target_z,
+                    tap_speed=self.params.tap_speed,
+                    lift_speed=self.params.lift_speed,
+                    tapcfg=tapcfg,
+                )
+                if tap.error:
+                    last_error = tap.error
+                    continue
+                taps.append(tap)
+                nozzle_z, stddev, _ = self._compute_tap_z(taps, samples, stddev_limit, False)
+                if nozzle_z is not None:
+                    return coil_z, nozzle_z
+        finally:
+            self.reset_drive_current()
+            if not self._printer.is_shutdown():
+                th.manual_move([None, None, travel_z], self.params.lift_speed)
+
+        detail = f"best stddev {stddev:.4f}" if stddev is not None else f"{len(taps)} usable taps"
+        raise self._printer.command_error(
+            f"Taps too inconsistent at {bed[0]:.1f}, {bed[1]:.1f} ({detail}, limit {stddev_limit:.4f}, "
+            f"last error: {last_error}). Clean the nozzle or raise MAX_SAMPLES."
+        )
 
     def _wait_for_temperature(self, target: float, direction: str = "heat",
                               timeout: float = 600.0):
@@ -3089,12 +3048,18 @@ class ProbeEddy:
                 )
 
     def _get_coil_temperature(self) -> Optional[float]:
-        """Get current bed temperature for temperature calibration.
+        """Temperature the compensation model is based on.
 
-        Tries heater_bed first, then falls back to any temperature_sensor
-        objects that might provide bed temperature.
+        The coil's own thermistor if the model was fitted against it,
+        otherwise the bed temperature.
         """
         eventtime = self._reactor.monotonic()
+        if self._temp_comp_sensor is not None:
+            sensor = self._printer.lookup_object(self._temp_comp_sensor, None)
+            if sensor is None:
+                return None
+            temp = sensor.get_temp(eventtime)[0]
+            return float(temp) if temp and temp > 0 else None
         # Try heater_bed
         try:
             heater = self._printer.lookup_object("heater_bed", None)

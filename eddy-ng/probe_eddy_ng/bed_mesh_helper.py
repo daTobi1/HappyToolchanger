@@ -137,39 +137,9 @@ class BedMeshScanHelper:
         self._eddy._log_msg("Mesh scan complete")
 
     def _apply_axis_twist_compensation(self, heights: List[float]) -> List[float]:
-        """Apply axis twist compensation corrections to scan heights.
-
-        Looks up Klipper's axis_twist_compensation module and uses it
-        to correct probe readings based on X position along the gantry.
-        """
-        atc = self._printer.lookup_object("axis_twist_compensation", None)
-        if atc is None:
-            return heights
-
-        try:
-            compensations = atc.get_z_compensation_value
-        except AttributeError:
-            logging.info("axis_twist_compensation found but "
-                         "get_z_compensation_value not available")
-            return heights
-
-        corrected = []
-        for i, (x, y, include) in enumerate(self._mesh_path):
-            if not include or i >= len(heights):
-                continue
-            try:
-                z_comp = compensations(x)
-                corrected.append(heights[i] - z_comp)
-            except Exception:
-                corrected.append(heights[i])
-
-        if len(corrected) != len(heights):
-            logging.warning("axis_twist_compensation: point count mismatch, "
-                            "skipping compensation")
-            return heights
-
-        logging.info(f"Applied axis twist compensation to {len(corrected)} points")
-        return corrected
+        """Correct scan heights for axis twist (a higher bed is a smaller height)."""
+        twist = self._eddy._axis_twist
+        return [h - twist.correction(x, y) for h, (x, y, _) in zip(heights, self._mesh_path)]
 
     def _run_single_scan(self) -> List[float]:
         """Execute a single scan pass and return heights."""

@@ -120,7 +120,7 @@ class ProbeEddySampler:
         if self._temp_comp is None:
             return 0.0
         try:
-            return self.eddy._get_coil_temperature()
+            return self.eddy._get_coil_temperature() or 0.0
         except Exception:
             return 0.0
 

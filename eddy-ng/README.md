@@ -84,7 +84,7 @@ eddy-ng adds accurate Z-offset setting by physically making contact with the bui
 - **Multi-pass mesh scanning** -- multiple passes with median averaging for higher accuracy
 - **Z-axis backlash estimation** -- statistical measurement with Welch's t-test
 - **Alpha-beta tracking filter** -- recursive smoothing of height measurements
-- **Axis twist compensation** -- automatic integration with Klipper's axis_twist_compensation
+- **Axis twist compensation** -- measures coil against nozzle and corrects coil readings only
 - **Data streaming with CSV export** -- session-based raw data capture for analysis
 - **Pre-built firmware images** -- for Eddy Duo (USB, CAN 500k, CAN 1M)
 
@@ -599,62 +599,41 @@ z_backlash: 0.015
 # Temperature compensation is auto-saved after running
 # PROBE_EDDY_NG_TEMPERATURE_CALIBRATE
 # temperature_compensation: (auto-saved)
+# temperature_compensation_sensor: (auto-saved)
 ```
+
+The calibration uses the thermistor on the probe's own MCU (a `[temperature_sensor]` whose pin belongs to `i2c_mcu`). Models calibrated before that option existed are based on the bed temperature and keep working that way until you calibrate again.
 
 ### Axis Twist Compensation
 
-eddy-ng automatically integrates with Klipper's `axis_twist_compensation` module and includes a **fully automatic tap-based calibration** -- no manual probing required.
+If the gantry twists along an axis, the height difference between coil and nozzle changes with position. eddy-ng measures both at the same bed points, the nozzle by tap, and corrects coil readings (bed mesh scan, gantry leveling) with the result.
 
-#### Configuration
-
-Add to your printer.cfg:
-
-```ini
-[axis_twist_compensation]
-calibrate_start_x: 30
-calibrate_end_x: 320
-calibrate_y: 175
-# Optional: Y-axis twist calibration
-calibrate_start_y: 30
-calibrate_end_y: 270
-calibrate_x: 175
-```
-
-#### Calibration
-
-Unlike Klipper's built-in `AXIS_TWIST_COMPENSATION_CALIBRATE` (which requires manual TESTZ/ACCEPT at every point), eddy-ng uses tap for fully automatic calibration:
+Do **not** use Klipper's `[axis_twist_compensation]` for this. It also acts on nozzle-contact probes such as Voron Tap, which must not be corrected. Remove the section if you have one from an earlier version: values stored there by eddy-ng described the bed shape, not the twist.
 
 ```
-# Calibrate X-axis twist (default)
-PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE
-
-# Calibrate Y-axis twist
-PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=Y
-
-# Calibrate both axes in one run
-PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=BOTH
-
-# Custom parameters
-PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=BOTH SAMPLE_COUNT=9 SAMPLES=5
-
-SAVE_CONFIG
+EDDYNG_CAL_TWIST         # heat, soak, home, level, clean, measure; changes nothing
+EDDYNG_CAL_TWIST_SAVE    # keep the result and restart
 ```
 
-Or use the macro (homes + calibrates + saves automatically):
-```
-EDDY_NG_AXIS_TWIST_CALIBRATE AXIS=BOTH
-```
+If the reported twist is below about 0.02 mm, the correction is probably not worth saving.
+
+Parameters of `PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE`:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| AXIS | X | Which axis to calibrate: X, Y, or BOTH |
-| SAMPLE_COUNT | 7 | Number of probe points per axis |
-| SAMPLES | 3 | Tap samples per point (median) |
-| START_X/END_X | from config | X-axis range |
-| START_Y/END_Y | from config | Y-axis range |
+| AXIS | BOTH | X, Y, or BOTH |
+| SAMPLE_COUNT | 7 | Points per axis |
+| SAMPLES / MAX_SAMPLES | 4 / 10 | Consistent taps needed per point / attempts |
+| SAMPLES_STDDEV | `tap_samples_stddev` | Allowed spread; the run stops if a point misses it |
+| MAX_DRIFT | 0.050 | Allowed change of the first point by the end of a sweep |
+| START_X/END_X, START_Y/END_Y | mesh limits | Range, limited to what coil and nozzle can both reach |
 | X/Y | bed center | Fixed position on the other axis |
+| BED_TEMP, SOAK, HOTEND_TEMP | 0, 300, 0 | Heating; always switched off afterwards |
+| PREP | none | Macro run once the bed is hot |
 
-Once calibrated, the correction is applied automatically during bed mesh scanning.
+The result is stored as `axis_twist_x`, `axis_twist_x_range`, `axis_twist_y` and `axis_twist_y_range` in the `[probe_eddy_ng]` section. Delete those lines to switch the compensation off.
+
+On a toolchanger all calibration steps refuse to run unless the tool with the eddy probe is mounted (`PROBE_EDDY_NG_CHECK_TOOL`).
 
 ---
 
@@ -673,7 +652,9 @@ Once calibrated, the correction is applied automatically during bed mesh scannin
 | `PROBE_EDDY_NG_OPTIMIZE_DRIVE_CURRENT` | Test all DCs, find optimal for homing + tap |
 | `PROBE_EDDY_NG_TEMPERATURE_CALIBRATE` | Calibrate temperature compensation model |
 | `PROBE_EDDY_NG_ESTIMATE_BACKLASH` | Measure Z-axis backlash statistically |
-| `PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE` | Auto-calibrate axis twist using tap (X, Y, or BOTH) |
+| `PROBE_EDDY_NG_AXIS_TWIST_CALIBRATE` | Measure axis twist, coil against nozzle (X, Y, or BOTH) |
+| `PROBE_EDDY_NG_AXIS_TWIST_SAVE` | Store the last twist measurement |
+| `PROBE_EDDY_NG_CHECK_TOOL` | Fail unless the tool with this probe is mounted |
 
 ### Probing
 
@@ -902,7 +883,7 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 | Step | Macro | What it does | Time |
 |------|-------|-------------|------|
 | 5/7 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | 30-60 min |
-| 6/7 | `EDDYNG_CAL_TWIST` | Axis twist compensation via tap | ~6 min |
+| 6/7 | `EDDYNG_CAL_TWIST` | Measure axis twist (save with `EDDYNG_CAL_TWIST_SAVE`) | automatic |
 | 7/7 | `EDDYNG_CAL_BACKLASH` | Z-axis backlash estimation | ~2 min |
 
 > **Note:** Step 1 requires manual interaction (lowering the nozzle with `TESTZ`). All other steps are fully automatic.
@@ -991,7 +972,7 @@ Configure defaults in `_CARTO_SETTINGS` (same concept as `_EDDY_NG_SETTINGS`).
 After the base setup (steps 1-4), continue with steps 5-7 for best accuracy. These can also be run individually:
 
 - **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights (requires scipy, 30-60 min). Add `HOTEND_FAN=1` to use the hotend fan for faster cooling between phases.
-- **Axis twist (step 6):** `EDDYNG_CAL_TWIST BED_TEMP=60 HOTEND_TEMP=150` -- fully automatic tap-based twist calibration for X and Y axes (~6 min). Best done at print temperature. Requires `[axis_twist_compensation]` in printer.cfg.
+- **Axis twist (step 6):** `EDDYNG_CAL_TWIST BED_TEMP=60` -- measures X and Y at print temperature after cleaning the nozzle. Changes nothing until `EDDYNG_CAL_TWIST_SAVE`.
 - **Z backlash (step 7):** `EDDYNG_CAL_BACKLASH` -- measure and compensate Z backlash (~2 min)
 
 ### Before Every Print
@@ -1275,7 +1256,7 @@ gcode:
 
 A coarse tolerance of 0.15mm works well -- the fine phase at 3mm height reliably converges to <0.005mm.
 
-**Note:** If you use `axis_twist_compensation`, keep it **enabled** during QGL. The compensation corrects systematic probe errors and helps QGL converge more accurately.
+**Note:** A saved axis twist correction also applies to coil readings during QGL. Taps are never corrected.
 
 ### Eddy Duo not detected
 

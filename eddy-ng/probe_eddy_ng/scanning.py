@@ -194,9 +194,13 @@ class ProbeEddyScanningProbe:
             # the probe would 'trigger'", because this is all done in terms of klicky-type probes
             z = float(self._scan_z + z_deviation)
 
+            bed_x = th_pos[0] + self.eddy.params.x_offset
+            bed_y = th_pos[1] + self.eddy.params.y_offset
+            twist = self.eddy._axis_twist.correction(bed_x, bed_y)
+            z_deviation += twist
+            z += twist
+
             if HAS_PROBE_RESULT_TYPE:
-                bed_x = th_pos[0] + self.eddy.params.x_offset
-                bed_y = th_pos[1] + self.eddy.params.y_offset
                 res = manual_probe.ProbeResult(bed_x, bed_y, z_deviation,
                                                th_pos[0], th_pos[1], th_pos[2])
                 self._printer.send_event("probe:update_results", [res])

@@ -523,3 +523,14 @@ node tests/check_fit_radius.js
 
 Dazu in `check_xy_offset_ui.js`: Knopf „ermitteln" am Feld, Tabelle
 `xyFitRadiusTableHtml()`, Übernahme des Vorschlags als Default.
+
+## `check_axis_twist.py`
+
+Prueft Twist-Messung und -Anwendung von eddy-ng gegen ein simuliertes, welliges
+Bett mit bekanntem Twist und Sensordrift; dazu die Abbrueche (falsches Tool,
+streuende Taps, Drift) und dass danach die Heizungen aus sind. Laeuft im
+ausgecheckten Repo auf dem Drucker und bewegt nichts:
+
+```bash
+~/klippy-env/bin/python tests/check_axis_twist.py
+```
