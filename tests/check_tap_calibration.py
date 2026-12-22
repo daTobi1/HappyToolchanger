@@ -208,6 +208,89 @@ msg, temp, minutes = cool(60, 0.8, 39)
 check("Abkuehlen: langsam -> nach 20 min reichen 45 Grad", msg is None and 43 < temp <= 45 and 19 < minutes < 21, (msg, temp, minutes))
 msg, temp, minutes = cool(60, 0.8, 50)
 check("Abkuehlen: bleibt es heiss, bricht der Lauf ab", bool(msg) and "timeout" in msg, msg)
+
+
+# ── Temperaturlauf: ein Aufheizen fuer alle Hoehen ───────────────────────
+
+def temp_run(start, top, drift_hz=-20.0, noise_only=False):
+    """Spule erwaermt sich im Bett von start auf top; liefert Szene und Fehler."""
+    s = make(spread(0))
+    e = s.e
+    clock[0] = 0.0
+    st = {"t": start, "bed": 0, "last": 0.0, "fan": [], "z": []}
+
+    def advance(to):
+        to = max(to, clock[0] + 0.05)
+        dt, clock[0] = to - clock[0], to
+        goal, tau = (top, 500.0) if st["bed"] else (25.0, 900.0)
+        st["t"] += (goal - st["t"]) * (1 - pow(2.718281828, -dt / tau))
+
+    e._reactor = types.SimpleNamespace(monotonic=lambda: clock[0], pause=advance)
+    e._get_coil_temperature = lambda: st["t"]
+
+    def script(c):
+        s.scripts.append(c)
+        for line in c.split("\n"):
+            if line.startswith("M140 S"):
+                st["bed"] = float(line[6:])
+
+    e._gcode = types.SimpleNamespace(run_script_from_command=script)
+    fan = types.SimpleNamespace(heater_names=("extruder",), short_name="T0_hotend_fan", override=None)
+    cfg = types.SimpleNamespace(set=lambda sec, k, v: s.saved.__setitem__(k, v),
+                                get_status=lambda t: {"settings": {}})
+    e._printer = types.SimpleNamespace(
+        command_error=Err, is_shutdown=lambda: False, lookup_objects=lambda m: [(m + " T0_hotend_fan", fan)],
+        lookup_object=lambda n, d=None: cfg if n == "configfile" else d)
+    move = e._toolhead.manual_move
+
+    def manual_move(p, speed):
+        move(p, speed)
+        st["z"].append(s.pos[2])
+
+    e._toolhead.manual_move = manual_move
+    e._toolhead.get_extruder = lambda: types.SimpleNamespace(get_name=lambda: "extruder")
+    e._get_bed_center = lambda: (100.0, 100.0)
+    e._require_probe_tool = lambda: None
+    e._temp_comp = None
+    e._temp_comp_sensor = None
+    e._find_coil_sensor = lambda: "temperature_sensor btt_eddy"
+    e._reg_drive_current = 16
+    base = lambda z: 3.2e6 - 20000.0 * z
+
+    def freq():
+        t = st["t"]
+        if noise_only:
+            return base(s.pos[2])
+        return base(s.pos[2]) + 0.4 * (t - 110.0) ** 2 * (1 + 0.05 * s.pos[2])
+
+    e._dc_to_fmap = {16: types.SimpleNamespace(
+        calibrated=lambda: True, get_reference_frequency=lambda: base(0.0),
+        freq_to_height=lambda f: (3.2e6 - f) / 20000.0)}
+    e.start_sampler = lambda: setattr(e, "_sampler", types.SimpleNamespace(get_last_freq=freq, finish=lambda: None))
+    msg = error_of(lambda: e.cmd_TEMPERATURE_CALIBRATE(GCmd(MIN_TEMP=35, MAX_TEMP=60, BED_TEMP=90)))
+    return s, st, msg, clock[0] / 60.0
+
+
+s, st, msg, minutes = temp_run(25, 65)
+check("Temperaturlauf: kalt gestartet, ohne Abkuehlen", msg is None and "M106 S255" not in "\n".join(s.scripts), (msg, s.scripts))
+check("Temperaturlauf: Modell und Sensor gespeichert",
+      "temperature_compensation" in s.saved and s.saved.get("temperature_compensation_sensor") == "temperature_sensor btt_eddy", s.saved)
+check("Temperaturlauf: ein Aufheizen, nicht drei", "\n".join(s.scripts).count("M140 S90") == 1 and minutes < 60, (minutes, s.scripts))
+check("Temperaturlauf: alle Hoehen, nie unter 1 mm", {1.0, 2.0, 3.0} <= set(st["z"]) and min(st["z"]) == 1.0, set(st["z"]))
+check("Temperaturlauf: am Ende vom Bett weg, Heizungen aus", st["z"][-1] == 50.0 and st["bed"] == 0, (st["z"][-3:], st["bed"]))
+
+s, st, msg, minutes = temp_run(60, 65)
+joined = "\n".join(s.scripts)
+check("Temperaturlauf: warm gestartet, beide Luefter beim Abkuehlen",
+      msg is None and "M106 S255" in joined and "SET_HEATER_FAN FAN=T0_hotend_fan SPEED=1" in joined, (msg, s.scripts))
+check("Temperaturlauf: Luefter vor dem Messen aus",
+      joined.index("SET_HEATER_FAN FAN=T0_hotend_fan RESET=1") < joined.index("M140 S90")
+      and joined.index("M106 S0") < joined.index("M140 S90"), s.scripts)
+
+s, st, msg, minutes = temp_run(25, 40)
+check("Temperaturlauf: Spule wird nicht warm genug -> nichts gespeichert", bool(msg) and not s.saved and st["bed"] == 0, (msg, s.saved))
+s, st, msg, minutes = temp_run(25, 65, noise_only=True)
+check("Temperaturlauf: Modell ohne Nutzen wird nicht gespeichert", bool(msg) and not s.saved, (msg, s.saved, s.log[-3:]))
 pm.time = real_time
 
 print("\n%d FAILED" % failures if failures else "\nall ok")

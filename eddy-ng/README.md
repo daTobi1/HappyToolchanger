@@ -751,14 +751,12 @@ PROBE_EDDY_NG_TEMPERATURE_CALIBRATE [MIN_TEMP=40] [MAX_TEMP=60] [BED_TEMP=90]
 | `BED_TEMP` | `90` | Bed heater target temperature (C) |
 
 The procedure:
-1. For each calibration height (1, 2, 3 mm):
-   - Cools down to `MIN_TEMP` (fan on, heater off)
-   - Heats bed to `BED_TEMP` (fan off)
-   - Collects frequency-temperature pairs while heating through `MIN_TEMP` to `MAX_TEMP`
-2. Fits a quadratic compensation model from the collected data
-3. Saves the model. Run `SAVE_CONFIG` to persist.
+1. Cools the coil down to `MIN_TEMP` if needed (heaters off, part fan and `[htc_heater_fan]` on). After 20 minutes a warmer start is accepted.
+2. Heats the bed to `BED_TEMP` (fans off) and moves the coil through 1, 2 and 3 mm in turn, collecting frequency-temperature pairs up to `MAX_TEMP`
+3. Fits a quadratic compensation model and reports the drift without and with it. A model that does not reduce the drift is rejected.
+4. Saves the model. Run `SAVE_CONFIG` to persist.
 
-**This takes 30-60 minutes.** Do not touch the printer during calibration.
+**This takes about 30 minutes**, longer if the printer is still warm. Do not touch the printer during calibration.
 
 Once calibrated, temperature compensation is applied automatically to all probe readings.
 
@@ -878,7 +876,7 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 
 | Step | Macro | What it does | Time |
 |------|-------|-------------|------|
-| 5/6 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | 30-60 min |
+| 5/6 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | about 30 min |
 | 6/6 | `EDDYNG_CAL_TWIST` | Measure axis twist (save with `EDDYNG_CAL_TWIST_SAVE`) | automatic |
 
 > **Note:** Step 1 requires manual interaction (lowering the nozzle with `TESTZ`). All other steps are fully automatic.
@@ -901,7 +899,7 @@ variable_threshold_step: 0      # Fixed step between thresholds (0 = adaptive)
 variable_bed_temp: 110          # Bed temperature
 variable_min_temp: 40           # Min sensor temp to measure
 variable_max_temp: 70           # Max sensor temp to measure
-variable_hotend_fan: 0          # 1 = use hotend fan for faster cooling
+variable_hotend_fan: 0          # 1 = heat hotend to 80C so a plain heater_fan runs while cooling
 
 # Axis Twist (Step 6)
 variable_twist_axis: "BOTH"     # X, Y, or BOTH
@@ -966,7 +964,7 @@ Configure defaults in `_CARTO_SETTINGS` (same concept as `_EDDY_NG_SETTINGS`).
 
 After the base setup (steps 1-4), continue with steps 5-6 for best accuracy. These can also be run individually:
 
-- **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights (requires scipy, 30-60 min). Add `HOTEND_FAN=1` to use the hotend fan for faster cooling between phases.
+- **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights in one heat-up (requires scipy, about 30 min).
 - **Axis twist (step 6):** `EDDYNG_CAL_TWIST BED_TEMP=60` -- measures X and Y at print temperature after cleaning the nozzle. Changes nothing until `EDDYNG_CAL_TWIST_SAVE`.
 
 ### Before Every Print

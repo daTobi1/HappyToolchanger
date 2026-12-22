@@ -2795,6 +2795,55 @@ class ProbeEddy:
             if not self._printer.is_shutdown():
                 self._gcode.run_script_from_command("M140 S0\nM104 S0\nM106 S0")
 
+    def _find_hotend_fan(self):
+        """The mounted tool's [htc_heater_fan], which can run with a cold hotend."""
+        extruder = self._toolhead.get_extruder().get_name()
+        for _, fan in self._printer.lookup_objects("htc_heater_fan"):
+            if extruder in fan.heater_names:
+                return fan
+        return None
+
+    def _cool_coil(self, target: float, settle_for: float, heat_for_fan: bool):
+        """Lift off the bed and cool the coil, fans on. Fans are off afterwards."""
+        temp = self._get_coil_temperature()
+        if temp is not None and temp <= target:
+            return
+        gcode = self._gcode
+        fan = self._find_hotend_fan()
+        old_override = fan.override if fan is not None else None
+        self._log_msg(f"Cooling the coil from {temp or 0:.1f}C to {target:.0f}C, fans on (Z=50mm)...")
+        try:
+            gcode.run_script_from_command("M140 S0\nM106 S255")
+            if fan is not None:
+                gcode.run_script_from_command(f"SET_HEATER_FAN FAN={fan.short_name} SPEED=1")
+            elif heat_for_fan:
+                gcode.run_script_from_command("M104 S80")  # starts a plain heater_fan
+            self._toolhead.manual_move([None, None, 50.0], self.params.lift_speed)
+            self._toolhead.wait_moves()
+            # A large bed in a closed chamber needs very long for the last
+            # degrees. Starting warmer only shortens the measured range.
+            self._wait_for_temperature(target, direction="cool", timeout=3600.0,
+                                       settle_for=settle_for, settle_after=1200.0)
+        finally:
+            if not self._printer.is_shutdown():
+                gcode.run_script_from_command("M106 S0\nM104 S0")
+                if fan is not None:
+                    restore = "RESET=1" if old_override is None else f"SPEED={old_override}"
+                    gcode.run_script_from_command(f"SET_HEATER_FAN FAN={fan.short_name} {restore}")
+
+    def _temperature_drift(self, fmap, samples, model=None, ref_temp=0.0) -> float:
+        """Apparent height change in mm over the measured temperatures."""
+        samples = sorted(samples, key=lambda s: s[1])
+        size = max(1, len(samples) // 8)
+        heights = []
+        for i in range(0, len(samples) - size + 1, size):
+            chunk = samples[i:i + size]
+            freq = float(np.median([f for f, _ in chunk]))
+            if model is not None:
+                freq = model.compensate(freq, float(np.median([t for _, t in chunk])), ref_temp)
+            heights.append(fmap.freq_to_height(freq))
+        return max(heights) - min(heights)
+
     def _find_coil_sensor(self) -> Optional[str]:
         """Name of the thermistor wired to the probe's own MCU, if any."""
         settings = self._printer.lookup_object("configfile").get_status(self._reactor.monotonic())["settings"]
@@ -2834,7 +2883,6 @@ class ProbeEddy:
         toolhead = self._toolhead
         gcode = self._gcode
         reactor = self._reactor
-        data_per_height: dict = {}
 
         # Move probe to bed center before starting.
         center_x, center_y = self._get_bed_center()
@@ -2846,90 +2894,77 @@ class ProbeEddy:
 
         self._log_msg(
             f"Temperature calibration: {min_temp:.0f}-{max_temp:.0f}C "
-            f"at bed {bed_temp:.0f}C across {len(heights)} heights"
+            f"at bed {bed_temp:.0f}C, {len(heights)} heights in one heat-up"
         )
-        if use_hotend_fan:
-            self._log_msg("Hotend fan cooling enabled (M104 S80 during cooldown)")
         self._log_msg("This will take a while. Do not touch the printer.")
 
-        for h_idx, height in enumerate(heights):
-            self._log_msg(f"\n--- Phase {h_idx + 1}/{len(heights)}: "
-                          f"height {height:.0f} mm ---")
+        self._cool_coil(min_temp + 2, min(min_temp + 10, max_temp - 15), use_hotend_fan)
 
-            # Cooldown phase — raise probe high for faster cooling
-            cooldown_z = max(height, 50.0)
-            self._log_msg(f"Cooling down (Z={cooldown_z:.0f}mm)...")
-            gcode.run_script_from_command("M140 S0")     # bed off
-            gcode.run_script_from_command("M106 S255")   # part fan on
-            if use_hotend_fan:
-                gcode.run_script_from_command("M104 S80")  # trigger heater_fan
-            toolhead.manual_move([None, None, cooldown_z], self.params.lift_speed)
-            toolhead.wait_moves()
+        # One heat-up for all heights: the coil is moved through them in turn,
+        # so every height sees the same temperatures and nothing has to cool
+        # down in between.
+        self._log_msg(f"Heating bed to {bed_temp:.0f}C...")
+        gcode.run_script_from_command(f"M140 S{bed_temp:.0f}")
+        toolhead.manual_move([None, None, heights[0]], self.params.lift_speed)
+        toolhead.wait_moves()
 
-            # Large beds in a closed chamber need far more than half an hour
-            # for the last degrees. A later start only shortens this height's
-            # temperature range, so settle for less after 20 minutes.
-            self._wait_for_temperature(
-                min_temp + 2, direction="cool", timeout=3600.0,
-                settle_for=min(min_temp + 10, max_temp - 15), settle_after=1200.0,
+        data_per_height = {h: [] for h in heights}
+        self.start_sampler()
+        sampler = self._sampler
+        try:
+            self._wait_for_temperature(min_temp - 1, direction="heat", timeout=1800.0)
+            self._log_msg(f"Collecting data up to {max_temp:.0f}C...")
+            last_log = reactor.monotonic()
+            peak_temp, peak_time = 0.0, reactor.monotonic()
+
+            while True:
+                for height in sorted(heights, reverse=True):
+                    # Always from above, so Z backlash is the same every time
+                    if height == max(heights):
+                        toolhead.manual_move([None, None, height + 1.0], self.params.lift_speed)
+                    toolhead.manual_move([None, None, height], self.params.lift_speed)
+                    toolhead.wait_moves()
+                    reactor.pause(reactor.monotonic() + 0.75)
+                    for _ in range(6):
+                        reactor.pause(reactor.monotonic() + 0.25)
+                        freq = sampler.get_last_freq()
+                        temp = self._get_coil_temperature()
+                        if freq is not None and temp is not None:
+                            data_per_height[height].append((freq, temp))
+
+                now = reactor.monotonic()
+                if temp is None:
+                    if now - peak_time > 240.0:
+                        raise self._printer.command_error("Lost the coil temperature")
+                    continue
+                if temp >= max_temp:
+                    break
+                # The coil may level off below MAX_TEMP
+                if temp > peak_temp + 0.5:
+                    peak_temp, peak_time = temp, now
+                elif now - peak_time > 240.0:
+                    if peak_temp < min_temp + 10.0:
+                        raise self._printer.command_error(
+                            f"Coil levels off at {peak_temp:.1f}C, too close to MIN_TEMP. "
+                            "Raise BED_TEMP or lower MIN_TEMP."
+                        )
+                    self._log_msg(f"  Coil levels off at {peak_temp:.1f}C, using data up to there")
+                    break
+                if now - last_log > 30.0:
+                    self._log_msg(f"  Temp: {temp:.1f}C, {len(data_per_height[heights[0]])} samples per height")
+                    last_log = now
+        finally:
+            sampler.finish()
+            self._sampler = None
+        # Off the hot bed before the fit and the restart
+        toolhead.manual_move([None, None, 50.0], self.params.lift_speed)
+
+        temps = [t for _, t in data_per_height[heights[0]]]
+        if not temps or max(temps) - min(temps) < 10.0:
+            raise self._printer.command_error(
+                "The coil warmed up by less than 10C during the measurement, "
+                "that is not enough for a model. Nothing saved."
             )
-
-            # Heatup phase — lower to measurement height
-            self._log_msg(f"Heating bed to {bed_temp:.0f}C...")
-            gcode.run_script_from_command(f"M140 S{bed_temp:.0f}")
-            gcode.run_script_from_command("M106 S0")   # part fan off
-            if use_hotend_fan:
-                gcode.run_script_from_command("M104 S0")  # hotend off → heater_fan off
-            toolhead.manual_move([None, None, height], self.params.lift_speed)
-            toolhead.wait_moves()
-
-            # Collect samples during heatup
-            samples = []
-            self.start_sampler()
-            sampler = self._sampler
-
-            try:
-                self._wait_for_temperature(min_temp - 1, direction="heat", timeout=1800.0)
-
-                self._log_msg(f"Collecting data {min_temp:.0f}-{max_temp:.0f}C...")
-                last_log = time.time()
-                peak_temp, peak_time = 0.0, reactor.monotonic()
-
-                while True:
-                    reactor.pause(reactor.monotonic() + 0.25)
-                    # Read current sensor value
-                    freq = sampler.get_last_freq()
-                    temp = self._get_coil_temperature()
-
-                    if freq is not None and temp is not None:
-                        samples.append((freq, temp))
-
-                    if temp is not None and temp >= max_temp:
-                        break
-
-                    # The coil may level off below MAX_TEMP
-                    if temp is not None and temp > peak_temp + 0.5:
-                        peak_temp, peak_time = temp, reactor.monotonic()
-                    elif reactor.monotonic() - peak_time > 240.0:
-                        if peak_temp < min_temp + 10.0:
-                            raise self._printer.command_error(
-                                f"Coil levels off at {peak_temp:.1f}C, too close to MIN_TEMP. "
-                                "Raise BED_TEMP or lower MIN_TEMP."
-                            )
-                        self._log_msg(f"  Coil levels off at {peak_temp:.1f}C, using data up to there")
-                        break
-
-                    if time.time() - last_log > 30.0:
-                        self._log_msg(f"  Temp: {temp:.1f}C, "
-                                      f"{len(samples)} samples")
-                        last_log = time.time()
-            finally:
-                sampler.finish()
-                self._sampler = None
-
-            self._log_msg(f"  Collected {len(samples)} samples at "
-                          f"height {height:.0f} mm")
-            data_per_height[height] = samples
 
         # Fit model
         self._log_msg("Fitting temperature compensation model...")
@@ -2943,8 +2978,19 @@ class ProbeEddy:
                 "Check logs for details."
             )
 
+        # A model that does not reduce the drift it was fitted to is worse than none
+        model = TemperatureCompensationModel(coeff)
+        before = max(self._temperature_drift(fmap, s) for s in data_per_height.values())
+        after = max(self._temperature_drift(fmap, s, model, ref_temp) for s in data_per_height.values())
+        self._log_msg(
+            f"Drift over {min(temps):.0f}-{max(temps):.0f}C: {before:.3f} mm without, "
+            f"{after:.3f} mm with compensation"
+        )
+        if not after < before:
+            raise self._printer.command_error("The model does not reduce the drift. Nothing saved.")
+
         # Save
-        self._temp_comp = TemperatureCompensationModel(coeff)
+        self._temp_comp = model
         configfile = self._printer.lookup_object("configfile")
         save_temp_comp_to_config(configfile, self._full_name, coeff)
         if self._temp_comp_sensor is not None:
