@@ -552,3 +552,14 @@ Wechseltest am Dock (Reihenfolge, Parameter, Abbruch ohne Speichern).
 `PROBE_EDDY_NG_VERIFY` und dass vor den Taps gereinigt und danach die Heizung
 abgeschaltet wird. Was beide **nicht** zeigen: dass die Mechanik am Dock und
 die Grenzwerte an der echten Sonde passen.
+
+## `check_print_macros.py`
+
+Rendert `PRINT_START`, die Lade-/Entlademakros und den Leerlauf-GCode beider
+Druckerkonfigurationen gegen einen nachgebildeten Zustand (Pause, laufender
+Druck, kaltes Hotend) und prueft das erzeugte GCode. Findet ausserdem doppelt
+definierte T-Makros und KlipperScreen-Knoepfe ohne Makro. Braucht `jinja2`:
+
+```bash
+~/klippy-env/bin/python tests/check_print_macros.py [configs-Ordner]
+```
