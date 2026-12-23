@@ -47,4 +47,7 @@ docs/backups/
 # Eigene neue Teile liegen in cad/neu/
 /cad/*
 !/cad/neu/
+!/cad/original/
+/cad/original/*.step
+/cad/original/*.sc
 /cad/neu/Voron*_StealthChanger.*
