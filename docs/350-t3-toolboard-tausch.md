@@ -26,6 +26,11 @@ Dateien: `configs/350/firmware/sht36v3/`, Config: `configs/350/toolchanger/vorbe
 | Bauteillüfter (Lüfterport 0) | gpio13 | PB11 |
 | Hotend-Lüfter (Lüfterport 1) | gpio21 | PB10 |
 | Tap-Sensor (Probe) | gpio22 | PC15 |
+| Filamentsensor vor dem Extruder (Endstop-Anschluss 0) | gpio16 | PA1 |
+
+   Filamentsensor: nur Signal und GND anschließen, wenn es ein einfacher Schalter ist. Hat er drei Adern, vorher
+   Versorgungsspannung und Reihenfolge am neuen Anschluss prüfen; sein Signal darf höchstens 3,3 V liefern.
+   T5 hat diesen Sensor nicht, hier gibt es also kein Vorbild. Der Sensor am Eingang bleibt am Hexa.
 
 4. CAN-H/CAN-L und 24 V/GND vor dem Einschalten prüfen, USB-Kabel ab.
 5. Einschalten. Klipper meldet einen Fehler zu `EBBT3`, bis die neue Config aktiv ist. Das ist normal.
@@ -35,7 +40,7 @@ Dateien: `configs/350/firmware/sht36v3/`, Config: `configs/350/toolchanger/vorbe
 1. UUID am Bus prüfen: `~/klippy-env/bin/python ~/klipper/scripts/canbus_query.py can0`
 2. `tools/T3.cfg` nach `backups/` sichern, prüfen, ob sie sich seit der Vorbereitung geändert hat, dann durch die
    vorbereitete Datei ersetzen und `FIRMWARE_RESTART`.
-3. Kalt prüfen: Temperatur von T3 plausibel, Tap-Sensor schaltet, beide Lüfter richtig zugeordnet,
+3. Kalt prüfen: Temperatur von T3 plausibel, Tap-Sensor schaltet, Filamentsensor meldet mit und ohne Filament richtig (sonst `!` ändern), beide Lüfter richtig zugeordnet,
    `ACCELEROMETER_QUERY CHIP="lis2dw lis2dw_T3"`.
 4. Heizen unter Aufsicht, Drehrichtung des Extruders prüfen (falsch: `dir_pin` mit `!`).
 5. `CALIBRATE_TOOL_SHAPER TOOLS=3`. PID nachmessen, Z-Offset nachmessen, falls das Hotend gelöst wurde.
