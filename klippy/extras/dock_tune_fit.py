@@ -180,14 +180,45 @@ def analyse_entry(samples, times, from_y, min_limit=0.2):
     }
 
 
-def analyse_lift(samples, times, low_z, top_z, min_limit=0.2):
+def split_release_path(points):
+    """points: Wegpunkte nach dem Sitz (dock_path_points()[1]). Rueckgabe
+    (hoch, heraus): so weit hebt der Wechsel das Tool an, und so weit zieht
+    er es auf dieser Hoehe nach hinten aus dem Dock."""
+    if len(points) < 2:
+        raise ValueError("no way out of the dock")
+    up, out = points[0], points[1]
+    if (abs(up[0]) > 1e-6 or abs(up[1]) > 1e-6 or up[2] <= 0.
+            or abs(out[0]) > 1e-6 or out[1] <= 0. or out[2] != up[2]):
+        raise ValueError("the tool does not leave the dock straight up and "
+                         "then straight back")
+    return up[2], out[1]
+
+
+def height_steps(start, target, step):
+    """Hoehen unter start in Schritten bis genau target."""
+    count = max(1, int(math.ceil((start - target) / step - 1e-6)))
+    return [target if i == count else start - i * step
+            for i in range(1, count + 1)]
+
+
+def release_contact(peak, tilt, ref_peak, max_tilt=0.5, min_peak=0.25):
+    """Stoesst das Tool beim Herausziehen an? Verglichen wird mit demselben
+    Weg auf der bisherigen Parkhoehe, die sich im Betrieb bewaehrt hat."""
+    return peak > max(min_peak, 2. * ref_peak) or tilt > max_tilt
+
+
+def analyse_lift(samples, times, low_z, top_z, min_limit=0.08):
     """Ein Hub: Ruhe, langsam hoch, Halten, wieder runter.
 
     times: quiet (Beginn der Ruhe), up (Beginn des Hubs), top (oben
     angekommen), down (Beginn der Rueckfahrt), end (wieder unten).
     Hoehen relativ zur Parkposition. Das Rauschen kommt nur aus der Ruhe:
     im ersten Lauf am 350er (23.12.2026) stiess der Schlitten schon 0,5 mm
-    nach Beginn des Hubs an, einen sicher freien Weg gibt es nicht."""
+    nach Beginn des Hubs an, einen sicher freien Weg gibt es nicht.
+
+    min_limit: freie Fahrt blieb am 350er unter 0,042 g. Mit 0,2 g kam die
+    erste leichte Beruehrung je Hub bis zu 0,5 mm zu spaet, mit 0,08 g lagen
+    fuenf Huebe innerhalb von 0,07 mm."""
     samples = [s for s in samples if times['quiet'] <= s[0] <= times['end']]
     res = highpass(samples)
     speed = (top_z - low_z) / (times['top'] - times['up'])

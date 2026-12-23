@@ -48,7 +48,8 @@ class CommandError(Exception):
 PARK = {0: (6., -10.3, 352.), 1: (74., -9., 352.)}
 SAFE_Y = 120.
 PATH = [{'z': -10, 'y': 16}, {'z': -10, 'y': 0},
-        {'z': 0, 'y': 0, 'f': 0.5, 'verify': 1}]
+        {'z': 0, 'y': 0, 'f': 0.5, 'verify': 1}, {'z': 2, 'y': 0},
+        {'z': 2, 'y': 9.5}, {'y': 9.5, 'z': 4}]
 
 
 class Sim:
@@ -64,6 +65,9 @@ class Sim:
         self.on_head = 0
         self.trigger_below = 1.2      # Sensor schaltet so weit unter Park
         self.stuck = False
+        self.carried = False          # Tool haengt am leeren Schlitten
+        self.free_z = 0.              # darunter stoesst es beim Herausziehen
+        self.blocked = []             # (y, z), an denen es anstiess
         self.contact_below = 3.
         self.pins_below = 9.          # so weit ragen die Pins herunter
         self.homes = True
@@ -145,6 +149,13 @@ class Sim:
                          tuple(new)))
         self.t += dist / speed
         self.pos = new
+        if self.on_head is None and self.docked_open(1):
+            self.carried = True
+        elif self.carried and abs(new[1] - PARK[1][1]) < 0.5:
+            self.carried = False
+        if (self.carried and new[1] - PARK[1][1] > 3.
+                and new[2] - 2. < self.free_z - 1e-9):
+            self.blocked.append((new[1], new[2]))
 
     def get_kinematics(self):
         return self
@@ -176,7 +187,8 @@ class Sim:
 
     def open_tools(self):
         nrs = [n for n in PARK if n == self.on_head
-               or (self.on_head is None and self.docked_open(n))]
+               or (self.on_head is None and (
+                   self.docked_open(n) or (n == 1 and self.carried)))]
         return [NS(tool=n) for n in nrs]
 
     # Accelerometer
@@ -208,7 +220,7 @@ class Sim:
             t0, t1, a, b = moves[i]
             f = min(1., max(0., (t - t0) / (t1 - t0))) if t1 > t0 else 1.
             z = a[2] + (b[2] - a[2]) * f
-            if hit is None and z >= contact:
+            if hit is None and z >= contact and moves[0][2][2] < contact:
                 hit = t
             knock = 0.
             if hit is not None and t < hit + 0.02:
@@ -217,7 +229,10 @@ class Sim:
             if (a[1] != b[1] and y < PARK[1][1] + 6.
                     and z > PARK[1][2] - self.pins_below):
                 knock += 0.5 * fit.FREEFALL * math.sin(t * 2500.)
-            tilt = math.radians(1.) if z >= PARK[1][2] - 0.5 else 0.
+            jam = (y - PARK[1][1] > 3. and z > PARK[1][2] - 5.
+                   and z - 2. < self.free_z - 1e-9)
+            tilt = math.radians(3. if jam else 1.) \
+                if z >= PARK[1][2] - self.trigger_below or jam else 0.
             g = fit.FREEFALL
             out.append((t, g * math.sin(tilt) + knock + rnd.gauss(0, 100),
                         rnd.gauss(0, 100),
@@ -510,8 +525,8 @@ prop = obj.results['1'].get('proposal', {})
 check("DOCK_HEIGHT schlaegt Parkhoehe und Tiefe vor",
       err is None and abs(prop['park_z'] - 348.3) < 0.02
       and abs(prop['depth'] - 8.3) < 0.11, (err, prop))
-check("Ablegen und Aufnehmen fahren dabei 13 mm tief",
-      sim.paths == [[(-13., -13.)] * 2] * 2, sim.paths)
+check("Ablegen und Aufnehmen fahren dabei 12 mm tief",
+      sim.paths == [[(-12., -12.)] * 2] * 2, sim.paths)
 check("Pfade und Parkhoehe danach unveraendert",
       all(t.params['params_dropoff_path'] is DROP
           and t.params['params_pickup_path'] is PATH
@@ -520,12 +535,81 @@ check("Pfade und Parkhoehe danach unveraendert",
 sim, obj, tmp = setup()
 sim.pins_below = 14.
 err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
-check("Schleift es auch bei 13 mm: kein Hub, kein Vorschlag",
+check("Schleift es auch bei 12 mm: kein Hub, kein Vorschlag",
       err and "larger DEPTH" in err and sim.on_head == 0
       and max(m[3][2] for m in moves(sim)) <= 342. + 1e-9
       and '1' not in obj.results, err)
 check("Pfade auch nach einem Fehler zurueck",
       sim.tc.tools[0].params['params_pickup_path'] is PATH)
+
+sim, obj, tmp = setup()
+sim.trigger_below = -1.
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+check("Kein Vorschlag ist kein Fehler (Toolchanger bleibt initialisiert)",
+      err is None and "kein Vorschlag" in sim.out[-1]
+      and 'proposal' not in obj.results['1'], (err, sim.out[-1:]))
+
+# --- DOCK_RELEASE ---------------------------------------------------------
+def pulled(sim):
+    """Hoehen, auf denen das Tool herausgezogen wurde."""
+    return sorted({round(m[3][2] - 2., 2) for m in moves(sim)
+                   if 3. < m[3][1] - PARK[1][1] < 9.6
+                   and m[3][2] > PARK[1][2] - 5.}, reverse=True)
+
+
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+rel = obj.results.get('1', {}).get('release', {})
+check("Freies Dock: Zielhoehe 348,34 erreicht",
+      err is None and rel['lowest_free'] == rel['target'] == 348.34
+      and all(h['free'] for h in rel['heights']), (err, rel))
+check("Schrittweise tiefer, zuerst die bisherige Hoehe",
+      pulled(sim) == [352., 351., 350., 349., 348.34], pulled(sim))
+check("Absenken nur ueber dem Dockplatz",
+      all(abs(m[2][1] - PARK[1][1]) < 1e-6 for m in moves(sim)
+          if m[2][2] - m[3][2] > 1e-9 and m[2][1] < 60), moves(sim))
+check("Altes Tool wieder montiert", sim.on_head == 0 and not sim.carried)
+check("Keine Parkhoehe veraendert",
+      sim.tc.tools[1].params['params_park_z'] == 352.)
+
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
+sim.free_z = 350.
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+rel = obj.results.get('1', {}).get('release', {})
+check("Anstossen bei 349: tiefste freie Hoehe 350",
+      err is None and rel['lowest_free'] == 350.
+      and [h['free'] for h in rel['heights']] == [True, True, True, False],
+      (err, rel))
+check("Beim ersten Kontakt umgekehrt, nicht weiter gezogen",
+      len(sim.blocked) == 1 and pulled(sim)[-1] == 349.
+      and sim.on_head == 0, (sim.blocked, pulled(sim)))
+
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
+for z in (347.5, 352., 353.):
+    err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, Z=z))
+    check("Z=%.1f abgelehnt, Tool nicht herausgezogen" % z,
+          err and "is not between" in err and not pulled(sim)
+          and sim.on_head == 0, err)
+
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
+real, calls = sim.samples, [0]
+
+
+def failing(start, end, rate=1600.):
+    calls[0] += 1
+    return [] if calls[0] == 8 else real(start, end, rate)
+
+
+sim.samples = failing
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+check("Sensorausfall beim Herausziehen: zurueck, absenken, altes Tool",
+      err and "accelerometer" in err and sim.on_head == 0
+      and not sim.carried and sim.events[-1] == ('select', 'T0', SAFE_Y),
+      err)
 
 # --- Fehler im Dock -------------------------------------------------------
 for name, change in (

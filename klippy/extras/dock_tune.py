@@ -10,6 +10,9 @@
 #                 Beschleunigungssensor des Tools. Aendert keine Position.
 # DOCK_HEIGHT     misst wie DOCK_MEASURE, faehrt dabei tiefer ein und rechnet
 #                 daraus Parkhoehe und Einfahrtiefe. Nur ein Vorschlag.
+# DOCK_RELEASE    prueft, ob das Tool auch mit tieferer Parkhoehe frei aus dem
+#                 Dock kommt: schrittweise tiefer, jeweils langsam heraus und
+#                 wieder hinein. Kehrt um, sobald es anstoesst.
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -48,8 +51,10 @@ class DockTune:
                                            maxval=5.)
         self.entry_clearance = config.getfloat('entry_clearance', 2.5,
                                                minval=1., maxval=6.)
-        self.height_depth = config.getfloat('height_depth', 13., minval=5.,
+        self.height_depth = config.getfloat('height_depth', 12., minval=5.,
                                             maxval=20.)
+        self.release_speed = config.getfloat('release_speed', 5., above=0.,
+                                             maxval=20.)
         self.data_dir = os.path.expanduser(
             config.get('data_dir', '~/printer_data/logs'))
         self.last_shift = None
@@ -66,6 +71,9 @@ class DockTune:
         self.gcode.register_command(
             'DOCK_HEIGHT', self.cmd_DOCK_HEIGHT,
             desc=self.cmd_DOCK_HEIGHT_help)
+        self.gcode.register_command(
+            'DOCK_RELEASE', self.cmd_DOCK_RELEASE,
+            desc=self.cmd_DOCK_RELEASE_help)
 
     def get_status(self, eventtime):
         return {'last_shift': self.last_shift, 'results': self.results}
@@ -186,9 +194,14 @@ class DockTune:
 
     def _geometry(self, gcmd, tool, depth):
         try:
-            points = offset_mod.dock_path_points(
-                tool.params['params_pickup_path'])[0]
+            points, after = offset_mod.dock_path_points(
+                tool.params['params_pickup_path'])
+            try:
+                release = fit.split_release_path(after)
+            except ValueError:
+                release = None      # nur DOCK_RELEASE braucht den Weg
             return {
+                'release': release,
                 'park': tuple(float(tool.params['params_park_' + a])
                               for a in 'xyz'),
                 'safe_y': float(tool.params['params_safe_y']),
@@ -373,8 +386,11 @@ class DockTune:
                 geo['approach'][-1][2], [lift['seated'] for lift in lifts],
                 self.seat_margin, self.entry_clearance)
         except ValueError as e:
-            raise gcmd.error("DOCK_HEIGHT T%d: no proposal, %s"
-                             % (tool_nr, e))
+            # Kein gcmd.error: der Lauf selbst war in Ordnung, und ein
+            # Fehler wuerde den Toolchanger als nicht initialisiert melden.
+            gcmd.respond_info("DOCK_HEIGHT T%d: kein Vorschlag, %s"
+                              % (tool_nr, e))
+            return
         result = dict(self.results[str(tool_nr)], proposal=prop)
         self.results = dict(self.results, **{str(tool_nr): result})
         gcmd.respond_info(
@@ -382,13 +398,164 @@ class DockTune:
             "Parkhoehe %.2f statt %.2f mm (%+.2f mm), dazu Einfahrtiefe "
             "%.1f mm\n"
             "Bleibt die Parkhoehe, wie sie ist: Einfahrtiefe %.1f mm\n"
-            "Vor dem Uebernehmen der Parkhoehe pruefen, ob das Tool nach "
-            "oben noch frei aus dem Dock kommt."
+            "Vor dem Uebernehmen der Parkhoehe mit DOCK_RELEASE pruefen, "
+            "ob das Tool noch frei aus dem Dock kommt."
             % (tool_nr, prop['park_z'], park_z, prop['park_change'],
                prop['depth'], prop['depth_old_park']))
 
     def _measure(self, gcmd, tool_nr, repeats, dx, dy, depth,
                  free_entry=False):
+        triggers, lifts = [], []
+
+        def work(geo, chip, path):
+            for _i in range(repeats):
+                triggers.append(self._measure_trigger(tool_nr, geo))
+            for _i in range(repeats):
+                lift, times, samples = self._measure_lift(tool_nr, geo, chip)
+                lifts.append(lift)
+                self._write_samples(path, 'result', lift, times, samples)
+        geo, entry, path = self._with_docked_tool(
+            gcmd, tool_nr, dx, dy, depth, free_entry, work)
+        self._write_line(path, {'triggers': triggers})
+        self._report(gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts, path)
+        return geo, triggers, lifts
+
+    cmd_DOCK_RELEASE_help = (
+        "Check that a docked tool still comes free with a lower park height. "
+        "Saves nothing. T=<n> [Z=<park height>] [STEP=1] [WAIT=10]")
+
+    def cmd_DOCK_RELEASE(self, gcmd):
+        tool_nr = gcmd.get_int('T')
+        wanted = gcmd.get_float('Z', 0., minval=0.)
+        step = gcmd.get_float('STEP', 1., minval=0.2, maxval=2.)
+        wait = gcmd.get_float('WAIT', 10., minval=0., maxval=60.)
+        result = {}
+
+        def work(geo, chip, path):
+            result.update(self._release_test(gcmd, tool_nr, geo, chip,
+                                             wanted, step, wait))
+            self._write_line(path, {'release': result})
+        _geo, _entry, path = self._with_docked_tool(
+            gcmd, tool_nr, 0., 0., self.height_depth, True, work)
+        old = dict(self.results.get(str(tool_nr), {}), release=result)
+        self.results = dict(self.results, **{str(tool_nr): old})
+        lines = ["=== DOCK_RELEASE T%d: nichts gespeichert ===" % tool_nr]
+        for h in result['heights']:
+            lines.append("Parkhoehe %.2f: %s (Stoss bis %.2f g, Neigung bis "
+                         "%.2f Grad anders)" % (
+                             h['park_z'], "frei" if h['free'] else
+                             "ANGESTOSSEN %.1f mm nach dem Losfahren"
+                             % h['contact_y'], h['peak_g'], h['tilt_deg']))
+        lines.append("Tiefste freie Parkhoehe: %.2f mm%s" % (
+            result['lowest_free'],
+            ", Ziel %.2f mm erreicht" % result['target']
+            if result['lowest_free'] == result['target'] else
+            ", Ziel war %.2f mm" % result['target']))
+        lines.append("Rohdaten: %s" % path)
+        gcmd.respond_info('\n'.join(lines))
+
+    def _release_test(self, gcmd, tool_nr, geo, chip, wanted, step, wait):
+        """Der Schlitten steht unter dem Tool. Hebt es an und zieht es auf
+        immer tieferen Hoehen heraus und wieder hinein."""
+        if geo['release'] is None:
+            raise gcmd.error("The pickup path of T%d has no straight way out "
+                             "of the dock" % tool_nr)
+        up, out = geo['release']
+        park_z = geo['park'][2]
+        trigger = self._measure_trigger(tool_nr, geo)
+        if trigger is None:
+            raise gcmd.error("Tap sensor of T%d does not switch" % tool_nr)
+        target = wanted or round(park_z + trigger + self.seat_margin, 2)
+        # Darunter saesse das Tool nicht mehr sicher auf dem Schlitten
+        if not park_z + trigger + 0.5 <= target < park_z:
+            raise gcmd.error(
+                "Z=%.2f is not between %.2f (tool barely seated) and the "
+                "current park height %.2f"
+                % (target, park_z + trigger + 0.5, park_z))
+        ref_peak, ref_tilts, heights = 0., [], []
+        lowest = park_z
+        self._move(z=park_z + up, speed=self.lift_speed)
+        for height in [park_z] + fit.height_steps(park_z, target, step):
+            self._move(z=height + up, speed=self.lift_speed)
+            if height == target and wait:
+                gcmd.respond_info(
+                    "T%d haengt auf der Zielhoehe %.2f mm, noch %.0f s bis "
+                    "zum Herausziehen. Jetzt nachsehen." % (
+                        tool_nr, height, wait))
+                self.printer.lookup_object('toolhead').wait_moves()
+                reactor = self.printer.get_reactor()
+                reactor.pause(reactor.monotonic() + wait)
+            found = self._pull_out(tool_nr, geo, chip, out,
+                                   ref_peak, ref_tilts, height == park_z)
+            heights.append(dict(found, park_z=height))
+            if height == park_z:
+                ref_peak, ref_tilts = found['peak_g'], found['vectors']
+            heights[-1].pop('vectors')
+            if not found['free']:
+                break
+            lowest = height
+        return {'target': target, 'lowest_free': lowest, 'heights': heights,
+                'trigger_z': trigger}
+
+    def _pull_out(self, tool_nr, geo, chip, out, ref_peak, ref_vectors,
+                  is_reference):
+        """Auf der aktuellen Hoehe in 1-mm-Schritten heraus und denselben Weg
+        zurueck. Bei Beruehrung sofort umkehren."""
+        park_y = geo['park'][1]
+        count = max(1, int(round(out)))
+        ways = [out * i / count for i in range(1, count + 1)]
+        ways += ways[-2::-1] + [0.]
+        found = {'free': True, 'contact_y': None, 'peak_g': 0.,
+                 'tilt_deg': 0., 'vectors': []}
+        try:
+            for i, way in enumerate(ways):
+                peak, vector = self._record_step(chip, park_y + way)
+                found['vectors'].append(vector)
+                found['peak_g'] = max(found['peak_g'], peak)
+                tilt = 0.
+                if not is_reference:
+                    tilt = fit.angle_deg(vector, ref_vectors[i])
+                    found['tilt_deg'] = max(found['tilt_deg'],
+                                            round(tilt, 3))
+                if self._open_tools() != [tool_nr]:
+                    raise self.printer.command_error(
+                        "T%d lost its seat on the shuttle" % tool_nr)
+                if not is_reference and fit.release_contact(
+                        peak, tilt, ref_peak):
+                    found.update(free=False, contact_y=way)
+                    break
+        finally:
+            # Auch nach einem Fehler zuerst zurueck ueber den Dockplatz:
+            # nur dort darf das Tool wieder abgesenkt werden.
+            self._move(y=park_y, speed=self.release_speed)
+            self.printer.lookup_object('toolhead').wait_moves()
+        return found
+
+    def _record_step(self, chip, y):
+        toolhead = self.printer.lookup_object('toolhead')
+        client = chip.start_internal_client()
+        try:
+            toolhead.dwell(0.2)
+            self._move(y=y, speed=self.release_speed)
+            still = toolhead.get_last_move_time() + 0.1
+            toolhead.dwell(0.4)
+            end = toolhead.get_last_move_time()
+            toolhead.dwell(0.1)
+            toolhead.wait_moves()
+        finally:
+            client.finish_measurements()
+        samples = [tuple(s) for s in client.get_samples()]
+        vector = fit.mean_vector(samples, still, end)
+        if vector is None:
+            raise self.printer.command_error(
+                "Not enough accelerometer samples while pulling out")
+        return round(max(fit.highpass(samples)), 3), vector
+
+    def _with_docked_tool(self, gcmd, tool_nr, dx, dy, depth, free_entry,
+                          work):
+        """Rahmen fuer jede Messung: pruefen, Tool ablegen, leer unter
+        T<tool_nr> fahren, work(geo, chip, path), heraus, altes Tool holen.
+        work muss den Schlitten ueber dem Dockplatz zuruecklassen."""
         # Erst alles pruefen, was ohne Bewegung geht
         tc = self.printer.lookup_object('toolchanger')
         tpe = self.printer.lookup_object('tool_probe_endstop')
@@ -420,8 +587,8 @@ class DockTune:
         saved = self._deepen_change_paths((mounted, tool), depth)
         try:
             return self._run_measurement(
-                gcmd, tc, tool_nr, mounted, geo, chip_name, chip, repeats,
-                dx, dy, free_entry)
+                gcmd, tc, tool_nr, mounted, geo, chip_name, chip, dx, dy,
+                free_entry, work)
         finally:
             for params, name, value in saved:
                 params[name] = value
@@ -438,7 +605,7 @@ class DockTune:
         return saved
 
     def _run_measurement(self, gcmd, tc, tool_nr, mounted, geo, chip_name,
-                         chip, repeats, dx, dy, free_entry):
+                         chip, dx, dy, free_entry, work):
         # G28 kann den Toolchanger neu initialisieren, das Tool bleibt
         gcmd.respond_info("DOCK_MEASURE: T%d ablegen, dann T%d messen"
                           % (mounted.tool_number, tool_nr))
@@ -457,7 +624,6 @@ class DockTune:
         self._write_line(path, head)
         # Der hohe Z-Strom aus before_change_gcode gilt noch: erst
         # after_change_gcode beim Aufnehmen nimmt ihn zurueck.
-        triggers, lifts = [], []
         in_dock = False
         failure = None
         try:
@@ -470,12 +636,7 @@ class DockTune:
                     "The pins still touch the shuttle %.1f mm below the park "
                     "height - repeat with a larger DEPTH"
                     % -geo['approach'][-1][2])
-            for _i in range(repeats):
-                triggers.append(self._measure_trigger(tool_nr, geo))
-            for _i in range(repeats):
-                lift, times, samples = self._measure_lift(tool_nr, geo, chip)
-                lifts.append(lift)
-                self._write_samples(path, 'result', lift, times, samples)
+            work(geo, chip, path)
         except Exception as e:
             # Auch ein Programmfehler darf den Schlitten nicht im Dock
             # stehen lassen: Klipper schaltet dann die Motoren ab.
@@ -495,9 +656,7 @@ class DockTune:
         if failure is not None:
             raise gcmd.error("Measuring T%d stopped: %s"
                              % (tool_nr, failure))
-        self._write_line(path, {'triggers': triggers})
-        self._report(gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts, path)
-        return geo, triggers, lifts
+        return geo, entry, path
 
     def _report(self, gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts,
                 path):
