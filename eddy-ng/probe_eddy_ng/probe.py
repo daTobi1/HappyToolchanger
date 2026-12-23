@@ -2832,7 +2832,25 @@ class ProbeEddy:
                     restore = "RESET=1" if old_override is None else f"SPEED={old_override}"
                     gcode.run_script_from_command(f"SET_HEATER_FAN FAN={fan.short_name} {restore}")
 
-    def _store_temperature_samples(self, data_per_height: dict):
+    def _sample_heights(self, sampler, data: dict) -> Optional[float]:
+        """One round through all heights; returns the last coil temperature."""
+        reactor, toolhead, speed = self._reactor, self._toolhead, self.params.lift_speed
+        temp = None
+        # Always from above, so Z backlash is the same every time
+        toolhead.manual_move([None, None, max(data) + 1.0], speed)
+        for height in sorted(data, reverse=True):
+            toolhead.manual_move([None, None, height], speed)
+            toolhead.wait_moves()
+            reactor.pause(reactor.monotonic() + 0.75)
+            for _ in range(6):
+                reactor.pause(reactor.monotonic() + 0.25)
+                freq = sampler.get_last_freq()
+                temp = self._get_coil_temperature()
+                if freq is not None and temp is not None:
+                    data[height].append((freq, temp))
+        return temp
+
+    def _store_temperature_samples(self, data_per_height: dict, cooling: dict):
         """Keep the raw samples next to klippy.log, so models can be compared later."""
         try:
             log_file = self._printer.get_start_args().get("log_file")
@@ -2840,7 +2858,7 @@ class ProbeEddy:
                 return
             path = os.path.join(os.path.dirname(log_file), time.strftime("eddy-temperature-%Y%m%d-%H%M%S.json"))
             with open(path, "w") as f:
-                json.dump({str(h): s for h, s in data_per_height.items()}, f)
+                json.dump({"heating": data_per_height, "cooling": cooling}, f)
             self._log_msg(f"Samples stored in {path}")
         except Exception as e:
             self._log_warning(f"Could not store the samples: {e}")
@@ -2879,6 +2897,9 @@ class ProbeEddy:
         max_temp = gcmd.get_float("MAX_TEMP", 60.0, minval=50.0)
         bed_temp = gcmd.get_float("BED_TEMP", 90.0, minval=80.0)
         use_hotend_fan = gcmd.get_int("HOTEND_FAN", 0) == 1
+        # Diagnosis: keep measuring for up to this many minutes with the bed off.
+        # Only stored with the samples, not used for the model.
+        cooldown = gcmd.get_float("COOLDOWN", 0.0, minval=0.0, maxval=180.0)
         heights = [1.0, 2.0, 3.0]
 
         if max_temp < min_temp + 15:
@@ -2923,6 +2944,7 @@ class ProbeEddy:
         toolhead.wait_moves()
 
         data_per_height = {h: [] for h in heights}
+        cooling: dict = {}
         self.start_sampler()
         sampler = self._sampler
         try:
@@ -2932,20 +2954,7 @@ class ProbeEddy:
             peak_temp, peak_time = 0.0, reactor.monotonic()
 
             while True:
-                for height in sorted(heights, reverse=True):
-                    # Always from above, so Z backlash is the same every time
-                    if height == max(heights):
-                        toolhead.manual_move([None, None, height + 1.0], self.params.lift_speed)
-                    toolhead.manual_move([None, None, height], self.params.lift_speed)
-                    toolhead.wait_moves()
-                    reactor.pause(reactor.monotonic() + 0.75)
-                    for _ in range(6):
-                        reactor.pause(reactor.monotonic() + 0.25)
-                        freq = sampler.get_last_freq()
-                        temp = self._get_coil_temperature()
-                        if freq is not None and temp is not None:
-                            data_per_height[height].append((freq, temp))
-
+                temp = self._sample_heights(sampler, data_per_height)
                 now = reactor.monotonic()
                 if temp is None:
                     if now - peak_time > 240.0:
@@ -2967,6 +2976,20 @@ class ProbeEddy:
                 if now - last_log > 30.0:
                     self._log_msg(f"  Temp: {temp:.1f}C, {len(data_per_height[heights[0]])} samples per height")
                     last_log = now
+
+            if cooldown:
+                gcode.run_script_from_command("M140 S0")
+                self._log_msg(f"Bed off, measuring down to {min_temp + 5:.0f}C...")
+                cooling = {h: [] for h in heights}
+                start = last_log = reactor.monotonic()
+                while temp is None or temp > min_temp + 5:
+                    temp = self._sample_heights(sampler, cooling)
+                    now = reactor.monotonic()
+                    if now - start > cooldown * 60.0:
+                        break
+                    if now - last_log > 60.0:
+                        self._log_msg(f"  Cooling: {temp or 0:.1f}C")
+                        last_log = now
         finally:
             sampler.finish()
             self._sampler = None
@@ -2980,7 +3003,7 @@ class ProbeEddy:
                 "that is not enough for a model. Nothing saved."
             )
 
-        self._store_temperature_samples(data_per_height)
+        self._store_temperature_samples(data_per_height, cooling)
 
         # Fit model
         self._log_msg("Fitting temperature compensation model...")

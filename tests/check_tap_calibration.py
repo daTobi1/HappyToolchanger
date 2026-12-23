@@ -212,7 +212,7 @@ check("Abkuehlen: bleibt es heiss, bricht der Lauf ab", bool(msg) and "timeout" 
 
 # ── Temperaturlauf: ein Aufheizen fuer alle Hoehen ───────────────────────
 
-def temp_run(start, top, drift_hz=-20.0, noise_only=False):
+def temp_run(start, top, noise_only=False, **params):
     """Spule erwaermt sich im Bett von start auf top; liefert Szene und Fehler."""
     s = make(spread(0))
     e = s.e
@@ -267,7 +267,7 @@ def temp_run(start, top, drift_hz=-20.0, noise_only=False):
         calibrated=lambda: True, get_reference_frequency=lambda: base(0.0),
         freq_to_height=lambda f: (3.2e6 - f) / 20000.0)}
     e.start_sampler = lambda: setattr(e, "_sampler", types.SimpleNamespace(get_last_freq=freq, finish=lambda: None))
-    msg = error_of(lambda: e.cmd_TEMPERATURE_CALIBRATE(GCmd(MIN_TEMP=35, MAX_TEMP=60, BED_TEMP=90)))
+    msg = error_of(lambda: e.cmd_TEMPERATURE_CALIBRATE(GCmd(MIN_TEMP=35, MAX_TEMP=60, BED_TEMP=90, **params)))
     return s, st, msg, clock[0] / 60.0
 
 
@@ -287,6 +287,10 @@ check("Temperaturlauf: Luefter vor dem Messen aus",
       joined.index("SET_HEATER_FAN FAN=T0_hotend_fan RESET=1") < joined.index("M140 S90")
       and joined.index("M106 S0") < joined.index("M140 S90"), s.scripts)
 
+s, st, msg, minutes = temp_run(25, 65, COOLDOWN=60)
+joined = "\n".join(s.scripts)
+check("Temperaturlauf: COOLDOWN misst mit Bett aus weiter bis 40 Grad",
+      msg is None and joined.index("M140 S90") < joined.rindex("M140 S0") and st["t"] <= 40.0, (msg, st["t"]))
 s, st, msg, minutes = temp_run(25, 40)
 check("Temperaturlauf: Spule wird nicht warm genug -> nichts gespeichert", bool(msg) and not s.saved and st["bed"] == 0, (msg, s.saved))
 s, st, msg, minutes = temp_run(25, 65, noise_only=True)
