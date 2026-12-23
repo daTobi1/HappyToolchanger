@@ -395,7 +395,7 @@ def find_plateau(points, min_contrast=3., min_width=0.4, grid=0.05):
     edges = [xs[0] + i * grid for i in range(1, count)]
     for left in edges:
         for right in edges:
-            if right - left < min_width - 1e-9:
+            if right - left < min_width / 2. - 1e-9:
                 continue
             # Jede Flanke braucht einen Messpunkt, der sie festlegt
             if not (xs[0] < left - 1e-9 and xs[-1] > right + 1e-9):
@@ -412,6 +412,11 @@ def find_plateau(points, min_contrast=3., min_width=0.4, grid=0.05):
     if best is None:
         raise ValueError("not enough different positions")
     rest, left, right, sl, sr = best
+    if right - left < min_width - 1e-9:
+        # Passt eine schmalere Ebene besser, ist es nur ein Knick in einer
+        # Schraege (Y von T0: 0,2 bis 0,3 mm breit)
+        raise ValueError("no flat middle of at least %.1f mm, only a bend"
+                         % min_width)
     quality = 1. - rest / total
     rise_l, rise_r = abs(sl) * (left - xs[0]), abs(sr) * (xs[-1] - right)
     if sl * sr <= 0. or min(rise_l, rise_r) < min_contrast * noise:

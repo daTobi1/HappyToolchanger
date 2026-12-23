@@ -7,6 +7,8 @@ Braucht kein Klipper und bewegt nichts:
 
 Exit-Code 0 = sauber, 1 = Befunde.
 """
+import atexit
+import shutil
 import glob
 import importlib
 import json
@@ -369,7 +371,10 @@ def setup():
         def check_no_movement(self):
             return None
     homing.HomingMove = HomingMove
-    tmp = tempfile.mkdtemp()
+    # Aufraeumen: jeder Lauf schreibt Rohdaten, und /tmp liegt auf dem
+    # Drucker im Arbeitsspeicher (23.12.2026: 456 MB, Speicher voll)
+    tmp = tempfile.mkdtemp(prefix='dock_tune_test_')
+    atexit.register(shutil.rmtree, tmp, True)
     return sim, dt.load_config(Config(sim, data_dir=tmp)), tmp
 
 
