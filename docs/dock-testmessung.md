@@ -67,7 +67,7 @@ sollen aus diesen Läufen kommen.
 
 ## Erster Lauf am 350er mit T0 (23.12.2026)
 
-- `POSITION_CHECK` viermal bestanden, größter Versatz X 0,056 und Y 0,130 mm.
+- `POSITION_CHECK` viermal bestanden (drei einzeln, eine im Messlauf), größter Versatz X 0,056 und Y 0,130 mm.
 - T0 saß oben, der Tap-Sensor schaltet 4,8 mm unter der Parkhöhe, Neigung
   1,39 Grad.
 - Am Drucker beobachtet: Die Pins schleifen beim Docken am Schlitten, Z steht
@@ -80,3 +80,21 @@ sollen aus diesen Läufen kommen.
   normalen Pfad.
 - Die erste Fassung wertete diesen Stoß als Rauschen. Energie und erster
   Kontakt aus dieser Datei sind deshalb unbrauchbar.
+
+## Zweiter Lauf am 350er mit T0 (23.12.2026, `DEPTH=12`)
+
+Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
+
+| | 10 mm | 12 mm |
+|---|---|---|
+| Einfahren unter das Tool | Schleifen gesehen, nicht gemessen | kein Kontakt, höchstens 0,04 g |
+| Erster Kontakt im Hub, unter Park | etwa 9,5 mm | 9,55 mm |
+| Tap-Sensor schaltet, unter Park | 4,80 mm | 4,71 mm |
+| Neigung | 1,39 Grad | 1,41 Grad |
+
+- 10 mm Einfahrtiefe lassen nur rund 0,5 mm Luft, 12 mm etwa 2,5 mm.
+- Die Parkhöhe Z 352 ist für T0 vermutlich 3 bis 4 mm höher als nötig. Vor
+  einer Änderung prüfen, ob das Tool noch frei aus dem Dock kommt.
+- Homing: Von fünf Positionsprüfungen lagen zwei in Y bei 0,12 bis 0,13 mm,
+  die übrigen unter 0,01 mm. Die Ursache ist offen. Für ein Feintuning in Y
+  unter 0,1 mm muss das zuerst geklärt sein.
