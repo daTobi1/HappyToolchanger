@@ -390,3 +390,21 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   bis 0,96 g). Neuer Weg nur im Speicher geprüft: Schaltpunkt 2,30 mm, 3 von 3
   sitzen, Herausziehen frei (bis 0,23 g). Die Wechsel auf dem neuen Weg fehlen, der
   Sprung in X hat den Test vorher beendet. T1 bis T3 fahren weiter den alten Weg.
+- Ursache des X-Sprungs: StallGuard rastet auf Vollschritte ein, und die Sprungstelle
+  wandert (erst bei `homing_rebound_y` 20,0, zwei Stunden später bei 19,9). Behoben
+  mit `[homing_phase]`: nach dem Homen wird X nach der Stellung der Motortreiber
+  berichtigt. 30 von 30 Durchgängen auf demselben Motorschritt, 18 Sprünge berichtigt.
+  Neu einmessen nach Arbeiten an Riemen, Riemenrädern oder Motoren.
+- T1, T2 und T3 fahren seit dem 23.12.2026 auch den Weg des 350ers (Parkhöhe 255,5).
+  Je Tool: alter Weg gemessen, langsam herausgezogen, 1 langsamer und 3 normale
+  Wechsel, danach X höchstens 0,001 und Y höchstens 0,025 mm daneben.
+
+  | Tool | Schaltpunkt alt | neu | Herausziehen bis | Stoß beim Anheben |
+  |---|---|---|---|---|
+  | T0 | 4,52 | 2,52 | 0,13 g | 0,40 g |
+  | T1 | 4,29 | 2,28 | 0,23 g | 1,2 g |
+  | T2 | 4,68 | 2,68 | 0,20 g | 0,54 g |
+  | T3 | 4,18 | 2,20 | 0,60 g (einmal, erster mm) | 4,0 g |
+
+  T3 schnappt beim Anheben mit rund 4 g ein, auf dem alten Weg genauso. Offen.
+  `DOCK_AUTO` mit `SAVE=1` ist am 250er noch nicht gefahren.
