@@ -645,6 +645,22 @@ check("DEPTH aendert nur den Weg des gemessenen Tools",
       and seen[0][1] != want[1]
       and sim.tc.tools[1].params == want[1], (err, seen, want))
 
+def entry_samples(knock_g):
+    """1 s Ruhe, 1 s Fahrt ueber 5 mm, Stoss auf den letzten 0,2 mm"""
+    rnd, g = random.Random(3), fit.FREEFALL
+    return [(k / 1600., rnd.gauss(0, .02 * g) + (
+        knock_g * g * math.sin(k * 1.5) if k >= 1600 + 1536 else 0.),
+        rnd.gauss(0, .02 * g), g + rnd.gauss(0, .02 * g))
+        for k in range(3200)]
+
+
+span = {'quiet': 0., 'move': 1., 'end': 2.}
+quiet_end = fit.analyse_entry(entry_samples(0.), span, 5.)
+knock_end = fit.analyse_entry(entry_samples(0.17), span, 5.)
+check("Stoss am Ende unter der Kontaktschwelle wird gemeldet",
+      not quiet_end['end_knock'] and knock_end['end_knock']
+      and knock_end['contact_y'] is None, (quiet_end, knock_end))
+
 # --- DOCK_XY --------------------------------------------------------------
 SCAN = (-.4, -.2, 0., .2, .4)
 centre, _q = fit.find_centre({x: [-6.5 - 2. * (x - 0.1)**2] * 2

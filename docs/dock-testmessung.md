@@ -65,6 +65,9 @@ sollen aus diesen Läufen kommen.
 
 ## Wie DOCK_HEIGHT rechnet
 
+- **Stoß am Ende der Einfahrt**: `DOCK_MEASURE` vergleicht die letzten 0,3 mm in Y
+  mit dem Weg davor. Meldet es dort einen Stoß, fährt der Schlitten vermutlich zu
+  weit hinein, mit `Y=0.3` gegenprüfen.
 - **Parkhöhe** = Schalthöhe des Tap-Sensors + `seat_margin`.
 - Geht die erste Berührung im Sensorrauschen unter, wird sie aus der Schalthöhe
   geschätzt (`contact_gap`, 5,05 mm, an T0 des 350ers gemessen). Das setzt gleich

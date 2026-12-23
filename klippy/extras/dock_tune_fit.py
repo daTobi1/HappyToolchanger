@@ -183,13 +183,36 @@ def analyse_entry(samples, times, from_y, min_limit=0.2):
     limit = max(min_limit, 6. * noise)
     speed = from_y / (times['end'] - times['move'])
     first = next((t for t, r in move if r > limit), None)
+    # Stoss ganz am Ende: faehrt der Schlitten in Y zu weit hinein, bleibt
+    # der oft unter limit. Am 350er (ADXL345, T1-T5) lag der Effektivwert
+    # ueber 10 ms ohne Stoss bei 0,04 g, mit Stoss bei 0,10 bis 0,19 g.
+    t_last = times['end'] - 0.3 / speed
+    before = _rms([r for t, r in move if t < t_last]) or noise
+    last = _peak_rms([(t, r) for t, r in move if t >= t_last], 0.01)
     return {
+        'end_rms_g': round(last, 4),
+        'end_knock': last > max(0.07, 2. * before),
         'noise_g': round(noise, 4),
         'rms_g': round(_rms([r for _t, r in move]), 4),
         'peak_g': round(max(r for _t, r in move), 3),
         'contact_y': None if first is None else round(
             from_y - (first - times['move']) * speed, 2),
     }
+
+
+def _peak_rms(values, window):
+    """[(t, r)] -> hoechster Effektivwert ueber window Sekunden."""
+    best = 0.
+    start = 0
+    total = 0.
+    for i, (t, r) in enumerate(values):
+        total += r * r
+        while t - values[start][0] > window:
+            total -= values[start][1] ** 2
+            start += 1
+        if t - values[0][0] >= window * 0.8:
+            best = max(best, max(0., total) / (i - start + 1))
+    return math.sqrt(best)
 
 
 def split_release_path(points):

@@ -843,6 +843,10 @@ class DockTune:
                 "kein Kontakt" if entry['contact_y'] is None
                 else "erster Kontakt %.1f mm vor dem Dock"
                 % entry['contact_y']),
+            "Letzte 0,3 mm in Y: %.3f g%s" % (
+                entry['end_rms_g'],
+                ", stoesst am Ende an. Der Schlitten faehrt in Y vermutlich "
+                "zu weit hinein" if entry['end_knock'] else ", ruhig"),
             "Tap-Sensor schaltet %s mm unter der Parkhoehe (Streuung %s mm, "
             "%d von %d ohne Signal)" % (
                 num(None if trigger is None else -trigger, '%.3f'),
