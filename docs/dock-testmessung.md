@@ -227,3 +227,14 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   0,55 mm. Deshalb sucht `DOCK_XY` jetzt nur noch rund um die beste Stelle.
 - T1 mit Einfahrt auf Z 341: wieder ein Stoß (0,23 g) auf den letzten Zehnteln in
   Y, bei Z 340 waren es 0,15 g. Die Tiefe ist also eher nicht die Ursache.
+- `DOCK_MEASURE T=<n> Y=0.3 DEPTH=11` (Einfahrt auf Z 341, 0,3 mm weniger weit
+  hinein), alle Tools saßen 3 von 3 Mal. T1 stieß ohne diesen Abstand mit 0,23 g
+  an, bei T2 waren es auf Z 340 0,33 g. Der Schlitten fährt dort also in Y zu
+  weit hinein:
+
+  | Tool | Spitze beim Einfahren | Tap-Sensor unter Parkhöhe 352 | + 1,6 mm |
+  |---|---|---|---|
+  | T1 | 0,13 g | 4,680 mm | 348,92 |
+  | T2 | 0,11 g | 4,750 mm | 348,85 |
+  | T4 | 0,17 g | 4,265 mm | 349,34 |
+  | T5 | 0,27 g, Kontakt 0,1 mm vor dem Ende | 5,553 mm | 348,05 |
