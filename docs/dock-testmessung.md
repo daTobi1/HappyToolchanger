@@ -9,7 +9,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
-| `DOCK_XY T=<n> [RANGE=0.4] [STEP=0.2] [REPEATS=2]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins am ruhigsten einrutschen. Speichert nichts. |
+| `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=2]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
@@ -101,14 +101,19 @@ deshalb gehört beim ersten Mal jemand daneben.
 ## Wie DOCK_XY sucht
 
 1. Zuerst X, dann Y auf der gefundenen Mitte von X. Je Achse geht es von der
-   bisherigen Position in `STEP` nach außen bis `RANGE` (höchstens 0,5 mm), an
+   bisherigen Position in `STEP` nach außen bis `RANGE` (höchstens 0,8 mm), an
    jeder Stelle `REPEATS` Hübe. Verschoben wird nur ganz unten.
-2. Eine Seite endet früher, wenn der Stoß doppelt so stark wird wie in der
-   Mitte (mindestens 1 g) oder das Tool nicht mehr sitzt.
-3. Aus der Stoßenergie wird eine Parabel gerechnet, ihr Scheitel ist der
-   Vorschlag. Keinen gibt es, wenn der Versatz das Signal kaum stärker ändert
-   als eine Wiederholung, die Kurve nicht passt oder die ruhigste Stelle am
-   Rand liegt.
+2. Gemessen wird die Höhe der ersten Berührung. Mittig gleiten die Pins am
+   weitesten in die Ösen, daneben treffen sie früher auf den Rand.
+3. Eine Seite endet, wenn die Berührung mehr als 0,1 mm früher kommt als an der
+   besten Stelle, wenn der Stoß doppelt so stark wird wie in der Mitte
+   (mindestens 1 g) oder wenn das Tool nicht mehr sitzt.
+4. Um die beste Stelle wird eine Parabel gerechnet, ihr Scheitel ist der
+   Vorschlag. Keinen gibt es, wenn die beste Stelle am Rand liegt, der Versatz
+   kaum mehr ändert als eine Wiederholung oder die Kurve nicht passt.
+
+Ein schräg hängendes Tool kann die späteste Berührung verschieben. Ein Vorschlag
+gilt deshalb erst, wenn ein Lauf mit den neuen Werten ihn bestätigt.
 
 Vor dem Übernehmen den Lauf wiederholen: Am 350er weicht das Homen in Y manchmal
 um 0,11 bis 0,16 mm ab, ein Vorschlag in dieser Größe kann daher kommen.
@@ -202,3 +207,7 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   zeigt der Sensor also bis 0,4 mm keine Mitte; ob die Pins dabei leicht reiben,
   lässt sich daraus nicht ablesen. Größere Versätze und X und Y zugleich sind
   nicht gemessen.
+- Derselbe Lauf, Höhe der ersten Berührung bei −0,4 / −0,2 / 0 / +0,2 / +0,4 mm:
+  X −6,60 / −6,55 / −6,69 / −6,73 / −6,78, Y −6,51 / −6,56 / −6,60 / −6,76 /
+  −6,81. Das reagiert deutlich auf den Versatz und deutet auf eine Mitte in
+  Richtung Minus. `DOCK_XY` wertet seitdem diese Höhe aus statt der Energie.

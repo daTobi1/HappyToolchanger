@@ -207,45 +207,56 @@ def scan_offsets(reach, step):
     return [round(i * step, 3) for i in range(1, count + 1)]
 
 
-def find_centre(points, min_contrast=3.):
-    """Ruhigste Stelle einer Achse.
+def find_centre(points, reach=0.4, min_contrast=3.):
+    """Mitte einer Achse aus der Beruehrungshoehe.
 
-    points: {Versatz: [Messwerte]}, kleiner = ruhiger. Eine Parabel durch
-    alle Werte, ihr Scheitel ist die Mitte. ValueError, wenn die Werte das
-    nicht hergeben: dann lieber kein Vorschlag als ein geratener."""
-    if len(points) < 4 or min(points) >= 0. or max(points) <= 0.:
-        raise ValueError("too few positions on both sides")
-    xs = [x for x, vals in points.items() for _v in vals]
-    ys = [v for vals in points.values() for v in vals]
-    means = [sum(v) / len(v) for v in points.values()]
+    points: {Versatz: [contact_z]}. Mittig gleiten die Pins am weitesten in
+    die Oesen, bevor sie etwas beruehren. Am 350er (T0, 23.12.2026) aenderte
+    ein Versatz diese Hoehe deutlich, die Stossenergie dagegen kaum.
+    Parabel nur im Umkreis reach um die hoechste Stelle, denn weit draussen
+    kann eine Seite steiler sein als die andere. ValueError, wenn die Werte
+    keine Mitte belegen: lieber kein Vorschlag als ein geratener."""
+    if len(points) < 4:
+        raise ValueError("only %d usable positions" % len(points))
+    best = max(points, key=lambda x: _mean(points[x]))
+    if best in (min(points), max(points)):
+        # Die Parabel zoege den Scheitel sonst faelschlich nach innen
+        raise ValueError("latest contact at the edge of the scan (%+.2f mm), "
+                         "the middle may be further out" % best)
+    points = {x: v for x, v in points.items()
+              if abs(x - best) <= reach + 1e-6}
+    if len(points) < 4:
+        raise ValueError("too few positions around %+.2f mm" % best)
+    means = [_mean(v) for v in points.values()]
     noise = max(spread(v) for v in points.values())
     if max(means) - min(means) < min_contrast * noise:
-        raise ValueError("the offset changes the signal by %.4f, repeats "
-                         "alone differ by %.4f" % (max(means) - min(means),
-                                                   noise))
-    lowest = min(points, key=lambda x: sum(points[x]) / len(points[x]))
-    if lowest in (min(points), max(points)):
-        # Die Parabel zoege den Scheitel sonst faelschlich nach innen
-        raise ValueError("quietest at the edge of the scan (%+.2f mm), the "
-                         "middle may be further out" % lowest)
+        raise ValueError("the offset changes the contact height by %.3f mm, "
+                         "repeats alone differ by %.3f mm"
+                         % (max(means) - min(means), noise))
+    xs = [x for x, vals in points.items() for _v in vals]
+    ys = [-v for vals in points.values() for v in vals]
     a, b, c = _parabola(xs, ys)
     mean = sum(ys) / len(ys)
     total = sum((y - mean) ** 2 for y in ys)
     rest = sum((y - (a * x * x + b * x + c)) ** 2 for x, y in zip(xs, ys))
     quality = 1. - rest / total if total > 0. else 0.
     if a <= 0.:
-        raise ValueError("no quiet middle, the signal does not rise to both "
-                         "sides")
+        raise ValueError("no middle, the contact does not come earlier on "
+                         "both sides")
     if quality < 0.7:
         raise ValueError("the values do not follow a clear curve (R2 %.2f)"
                          % quality)
     centre = -b / (2. * a)
     if not min(points) < centre < max(points):
-        raise ValueError("the quiet middle is outside the scanned range "
+        raise ValueError("the middle is outside the scanned range "
                          "(towards %+.1f mm)" % (
                              min(points) if centre <= min(points)
                              else max(points)))
     return centre, quality
+
+
+def _mean(values):
+    return sum(values) / len(values)
 
 
 def _parabola(xs, ys):

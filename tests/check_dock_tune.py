@@ -68,7 +68,7 @@ class Sim:
         self.carried = False          # Tool haengt am leeren Schlitten
         self.free_z = 0.              # darunter stoesst es beim Herausziehen
         self.best = None              # wahre Mitte (x, y) fuer DOCK_XY
-        self.steep = 4.
+        self.steep = 0.               # Stoss waechst mit dem Versatz
         self.blocked = []             # (y, z), an denen es anstiess
         self.contact_below = 3.
         self.pins_below = 9.          # so weit ragen die Pins herunter
@@ -153,7 +153,7 @@ class Sim:
         self.pos = new
         if self.on_head is None and self.docked_open(1):
             self.carried = True
-        elif self.carried and abs(new[1] - PARK[1][1]) < 0.5:
+        elif self.carried and abs(new[1] - PARK[1][1]) < 0.9:
             self.carried = False
         if (self.carried and new[1] - PARK[1][1] > 3.
                 and new[2] - 2. < self.free_z - 1e-9):
@@ -213,6 +213,10 @@ class Sim:
         out = []
         moves = [m for m in self.log if m[1] > start]
         contact = PARK[1][2] - self.contact_below
+        if self.best:
+            contact -= 0.3 * math.hypot(
+                self.pos[0] - PARK[1][0] - self.best[0],
+                self.pos[1] - PARK[1][1] - self.best[1])
         hit = None
         i = 0
         for k in range(int((end - start) * rate)):
@@ -228,9 +232,9 @@ class Sim:
             if hit is not None and t < hit + 0.02:
                 size = 1.5
                 if self.best:
-                    size = 0.45 + self.steep * ((a[0] - PARK[1][0] - self.best[0])**2
-                                        + (a[1] - PARK[1][1]
-                                           - self.best[1])**2)
+                    size = 0.45 + self.steep * (
+                        (a[0] - PARK[1][0] - self.best[0])**2
+                        + (a[1] - PARK[1][1] - self.best[1])**2)
                 knock = size * fit.FREEFALL * math.sin((t - hit) * 2500.)
             y = a[1] + (b[1] - a[1]) * f
             if (a[1] != b[1] and y < PARK[1][1] + 6.
@@ -623,16 +627,19 @@ check("Sensorausfall beim Herausziehen: zurueck, absenken, altes Tool",
       err)
 
 # --- DOCK_XY --------------------------------------------------------------
-centre, _q = fit.find_centre({x: [2. * (x - 0.1)**2 + 0.01] * 2
-                              for x in (-.4, -.2, 0., .2, .4)})
+SCAN = (-.4, -.2, 0., .2, .4)
+centre, _q = fit.find_centre({x: [-6.5 - 2. * (x - 0.1)**2] * 2
+                              for x in SCAN})
 check("Scheitel der Parabel gefunden", abs(centre - 0.1) < 1e-6, centre)
 for name, pts in (
-        ("flach", {x: [0.01, 0.0102] for x in (-.4, -.2, 0., .2, .4)}),
-        ("umgekehrt", {x: [1. - x * x] * 2 for x in (-.4, -.2, 0., .2, .4)}),
-        ("nur steigend", {x: [x + 1.] * 2 for x in (-.4, -.2, 0., .2, .4)}),
-        ("Mitte ausserhalb", {x: [(x - 1.)**2] * 2
-                              for x in (-.4, -.2, 0., .2, .4)}),
-        ("eine Seite fehlt", {x: [x * x] * 2 for x in (0., .1, .2, .4)})):
+        ("flach", {x: [-6.5, -6.51 - x * x / 50.] for x in SCAN}),
+        ("umgekehrt", {x: [x * x] * 2 for x in SCAN}),
+        ("nur steigend", {x: [x] * 2 for x in SCAN}),
+        ("Mitte ausserhalb", {x: [-(x - 1.)**2] * 2 for x in SCAN}),
+        ("eine Seite fehlt", {x: [-x * x] * 2 for x in (0., .1, .2, .4)}),
+        # Medianwerte des Laufs mit T0 am 350er, 23.12.2026
+        ("Y von T0", {-.4: [-6.51] * 2, -.2: [-6.56] * 2, 0.: [-6.60] * 2,
+                      .2: [-6.76] * 2, .4: [-6.81] * 2})):
     try:
         fit.find_centre(pts)
         check("Keine Mitte: " + name, False)
@@ -649,14 +656,22 @@ check("Seitlich im Dock nur ganz unten",
       all(m[2][2] <= PARK[1][2] - 10. + 1e-9 for m in moves(sim)
           if m[2][1] < 60 and (abs(m[2][0] - m[3][0]) > 1e-9
                                or abs(m[2][1] - m[3][1]) > 1e-9)))
-check("Nie weiter als 0,4 mm daneben",
-      all(abs(m[3][0] - PARK[1][0]) <= 0.4 + 1e-9 for m in moves(sim)
+check("Nie weiter als 0,8 mm daneben",
+      all(abs(m[3][0] - PARK[1][0]) <= 0.8 + 1e-9 for m in moves(sim)
           if m[3][1] < 60))
 check("Altes Tool wieder montiert, nichts gespeichert",
       sim.on_head == 0 and sim.tc.tools[1].params['params_park_x']
       == PARK[1][0])
 sim, obj, tmp = setup()
-sim.best = (-0.5, 0.)
+sim.best = (-0.35, 0.)
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
+xy = obj.results.get('1', {}).get('xy', {})
+check("Mitte weit daneben: sucht dort weiter, andere Seite endet frueh",
+      err is None and abs(xy['x']['centre'] + 0.35) < 0.06
+      and max(p['offset'] for p in xy['x']['points']) <= 0.4
+      and min(p['offset'] for p in xy['x']['points']) <= -0.6, (err, xy))
+sim, obj, tmp = setup()
+sim.best = (-1.2, 0.)
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
 xy = obj.results.get('1', {}).get('xy', {})
 check("Mitte ausserhalb: X ohne Vorschlag statt eines falschen",
@@ -686,8 +701,8 @@ check("Haengendes Tool: DOCK_XY faehrt nicht seitlich",
       and all(abs(m[3][0] - PARK[1][0]) < 1e-9 for m in moves(sim)
               if m[3][1] < 60), err)
 sim, obj, tmp = setup()
-err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1, RANGE=0.6))
-check("RANGE ueber 0,5 mm abgelehnt", err and not sim.log, err)
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1, RANGE=0.9))
+check("RANGE ueber 0,8 mm abgelehnt", err and not sim.log, err)
 
 # --- Fehler im Dock -------------------------------------------------------
 for name, change in (

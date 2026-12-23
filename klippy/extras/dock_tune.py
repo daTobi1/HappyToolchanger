@@ -14,7 +14,7 @@
 #                 Dock kommt: schrittweise tiefer, jeweils langsam heraus und
 #                 wieder hinein. Kehrt um, sobald es anstoesst.
 # DOCK_XY         hebt das gedockte Tool leicht versetzt an und sucht die
-#                 Mitte, an der die Pins am ruhigsten einrutschen.
+#                 Mitte, an der die Pins das Tool am spaetesten beruehren.
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -45,6 +45,7 @@ class DockTune:
         self.repeats = config.getint('repeats', 3, minval=1, maxval=10)
         # Weiter daneben wird ein Tool schief angehoben und kann aus dem
         # Dock fallen.
+        self.contact_drop = 0.1       # mm, DOCK_XY: Seite fertig
         self.max_offset = config.getfloat('max_offset', 0.5, minval=0.,
                                           maxval=1.)
         # DOCK_HEIGHT: so weit hebt der Schlitten nach dem Schalten des
@@ -471,13 +472,14 @@ class DockTune:
 
     cmd_DOCK_XY_help = (
         "Lift a docked tool with small X/Y offsets and look for the position "
-        "where the pins slide in most quietly. Saves nothing. T=<n> "
-        "[RANGE=0.4] [STEP=0.2] [REPEATS=2]")
+        "where the pins touch it latest. Saves nothing. T=<n> "
+        "[RANGE=0.8] [STEP=0.2] [REPEATS=2]")
 
     def cmd_DOCK_XY(self, gcmd):
         tool_nr = gcmd.get_int('T')
-        reach = gcmd.get_float('RANGE', 0.4, minval=0.1,
-                               maxval=self.max_offset)
+        # Weiter als max_offset: jede Seite endet selbst, sobald die
+        # Beruehrung frueher kommt, es rauer wird oder das Tool nicht sitzt
+        reach = gcmd.get_float('RANGE', 0.8, minval=0.1, maxval=0.8)
         step = gcmd.get_float('STEP', 0.2, minval=0.05, maxval=0.25)
         if step * 2. > reach + 1e-6:
             raise gcmd.error("RANGE must be at least twice STEP")
@@ -508,8 +510,14 @@ class DockTune:
         for i, name in enumerate('xy'):
             axis = axes[name]
             lines.append("%s: " % name.upper() + ', '.join(
-                "%+.2f mm %.4f" % (p['offset'], p['energy'])
-                for p in axis['points']) + " (Energie, kleiner = ruhiger)")
+                "%+.2f mm %s" % (p['offset'], "-" if p['contact_z'] is None
+                                 else "%.3f" % p['contact_z'])
+                for p in axis['points']) + " (erste Beruehrung relativ zur "
+                         "Parkhoehe, hoechster Wert = Mitte)")
+            lines.append("%s: Stoss hoechstens %.2f g, Tool sass %s" % (
+                name.upper(), max(p['peak_g'] for p in axis['points']),
+                "ueberall" if all(p['seated'] for p in axis['points'])
+                else "nicht ueberall"))
             if axis['centre'] is None:
                 lines.append("%s: kein Vorschlag, %s" % (name.upper(),
                                                          axis['reason']))
@@ -524,8 +532,9 @@ class DockTune:
 
     def _scan_axis(self, tool_nr, geo, chip, path, index, centre, reach,
                    step, repeats):
-        """Eine Achse von der Mitte nach aussen. Eine Seite endet, sobald es
-        dort deutlich rauer wird oder das Tool nicht mehr sitzt."""
+        """Eine Achse von der Mitte nach aussen. Eine Seite endet, sobald
+        die Beruehrung dort klar frueher kommt, es deutlich rauer wird oder
+        das Tool nicht mehr sitzt."""
         x, y, _z = geo['park']
         values, points = {}, []
 
@@ -546,13 +555,15 @@ class DockTune:
                 if not lift['seated']:
                     break
             seated = all(lift['seated'] for lift in lifts)
+            contacts = [lift['contact_z'] for lift in lifts]
             points.append({
                 'offset': offset, 'seated': seated,
+                'contact_z': fit.median(contacts),
                 'energy': fit.median([lift['energy'] for lift in lifts]),
                 'peak_g': max(lift['peak_g'] for lift in lifts),
                 'tilt_deg': fit.median([lift['tilt_deg'] for lift in lifts])})
-            if seated:
-                values[offset] = [lift['energy'] for lift in lifts]
+            if seated and None not in contacts:
+                values[offset] = contacts
             return points[-1]
         middle = lift_at(0.)
         if not middle['seated']:
@@ -564,10 +575,15 @@ class DockTune:
                 point = lift_at(side * offset)
                 if not point['seated'] or point['peak_g'] > limit:
                     break
+                heights = [p['contact_z'] for p in points
+                           if p['contact_z'] is not None]
+                if (point['contact_z'] is not None and point['contact_z']
+                        < max(heights) - self.contact_drop):
+                    break
         points.sort(key=lambda p: p['offset'])
         result = {'points': points, 'centre': None, 'reason': None}
         try:
-            found, quality = fit.find_centre(values)
+            found, quality = fit.find_centre(values, 2. * step)
             result.update(centre=round(found, 2), quality=round(quality, 3))
         except ValueError as e:
             result['reason'] = str(e)
