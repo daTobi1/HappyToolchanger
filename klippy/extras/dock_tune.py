@@ -171,7 +171,7 @@ class DockTune:
         reactor.pause(reactor.monotonic() + 0.3)
         return sorted(p.tool for p in tpe._query_open_tools())
 
-    def _geometry(self, gcmd, tool):
+    def _geometry(self, gcmd, tool, depth):
         try:
             points = offset_mod.dock_path_points(
                 tool.params['params_pickup_path'])[0]
@@ -179,7 +179,8 @@ class DockTune:
                 'park': tuple(float(tool.params['params_park_' + a])
                               for a in 'xyz'),
                 'safe_y': float(tool.params['params_safe_y']),
-                'approach': fit.split_pickup_path(points),
+                'approach': fit.deepen(fit.split_pickup_path(points),
+                                       depth),
             }
         except KeyError as e:
             raise gcmd.error("T%d has no %s" % (tool.tool_number, e))
@@ -195,14 +196,34 @@ class DockTune:
         self._move(x=x + dx + first[0], speed=self.travel_speed)
         self.printer.lookup_object('toolhead').wait_moves()
 
-    def _enter(self, geo, dx, dy):
-        """Von der Sicherheitslinie bis unter das Tool."""
+    def _enter(self, geo, dx, dy, chip):
+        """Von der Sicherheitslinie bis unter das Tool. Das letzte Stueck
+        wird aufgezeichnet: dort koennen die Pins am Schlitten schleifen."""
         x, y, z = geo['park']
         first = geo['approach'][0]
+        toolhead = self.printer.lookup_object('toolhead')
         self._move(y=y + dy + first[1], speed=self.travel_speed)
-        for p in geo['approach'][1:]:
-            self._move(x + dx + p[0], y + dy + p[1], z + p[2])
-        self.printer.lookup_object('toolhead').wait_moves()
+        times = {}
+        client = chip.start_internal_client()
+        try:
+            toolhead.dwell(0.4)
+            times['quiet'] = toolhead.get_last_move_time()
+            toolhead.dwell(0.4)
+            times['move'] = toolhead.get_last_move_time()
+            for p in geo['approach'][1:]:
+                self._move(x + dx + p[0], y + dy + p[1], z + p[2])
+            times['end'] = toolhead.get_last_move_time()
+            toolhead.dwell(0.2)
+            toolhead.wait_moves()
+        finally:
+            client.finish_measurements()
+        samples = [tuple(s) for s in client.get_samples()]
+        try:
+            entry = fit.analyse_entry(
+                samples, times, first[1] - geo['approach'][-1][1])
+        except ValueError as e:
+            raise self.printer.command_error(str(e))
+        return entry, times, samples
 
     def _leave(self, gcmd, tool_nr, geo, dx, dy):
         """Absenken und raus. Haengt das Tool noch am Schlitten, bleibt er
@@ -299,9 +320,16 @@ class DockTune:
         reactor = self.printer.get_reactor()
         reactor.pause(reactor.monotonic() + 0.05)
 
+    def _write_samples(self, path, key, result, times, samples):
+        self._write_line(path, {
+            key: result, 'times': times,
+            'samples': [[round(s[0], 5)] + [round(v) for v in s[1:4]]
+                        for s in samples]})
+
     cmd_DOCK_MEASURE_help = (
         "Test measurement in the dock of one tool, changes nothing. "
-        "T=<n> [REPEATS=3] [X=0 Y=0 deliberate offset in mm]")
+        "T=<n> [REPEATS=3] [X=0 Y=0 deliberate offset in mm] "
+        "[DEPTH=<mm below the seat for the approach>]")
 
     def cmd_DOCK_MEASURE(self, gcmd):
         tool_nr = gcmd.get_int('T')
@@ -310,6 +338,8 @@ class DockTune:
                             maxval=self.max_offset)
         dy = gcmd.get_float('Y', 0., minval=-self.max_offset,
                             maxval=self.max_offset)
+        # Nur tiefer als der Pfad, nie hoeher
+        depth = gcmd.get_float('DEPTH', 0., minval=0., maxval=20.)
         # Erst alles pruefen, was ohne Bewegung geht
         tc = self.printer.lookup_object('toolchanger')
         tpe = self.printer.lookup_object('tool_probe_endstop')
@@ -318,7 +348,7 @@ class DockTune:
         if tool is None or tool_nr not in tpe.tool_probes:
             raise gcmd.error("T%d is not configured or has no tap sensor"
                              % tool_nr)
-        geo = self._geometry(gcmd, tool)
+        geo = self._geometry(gcmd, tool, depth)
         chip_name = offset._tool_accel_chip(tool_nr)
         if chip_name is None:
             raise gcmd.error("T%d has no accelerometer" % tool_nr)
@@ -348,6 +378,7 @@ class DockTune:
         path = os.path.join(self.data_dir, "dock_measure_T%d_%s.jsonl" % (
             tool_nr, time.strftime("%Y%m%d_%H%M%S")))
         head = {'tool': tool_nr, 'offset': [dx, dy], 'park': geo['park'],
+                'depth': -geo['approach'][-1][2],
                 'chip': chip_name, 'lift_speed': self.lift_speed,
                 'position_check': self.last_shift}
         self._write_line(path, head)
@@ -359,16 +390,14 @@ class DockTune:
         try:
             self._line_up(geo, dx, dy)
             in_dock = True
-            self._enter(geo, dx, dy)
+            entry, times, samples = self._enter(geo, dx, dy, chip)
+            self._write_samples(path, 'entry', entry, times, samples)
             for _i in range(repeats):
                 triggers.append(self._measure_trigger(tool_nr, geo))
             for _i in range(repeats):
                 lift, times, samples = self._measure_lift(tool_nr, geo, chip)
                 lifts.append(lift)
-                self._write_line(path, {
-                    'result': lift, 'times': times,
-                    'samples': [[round(s[0], 5)] + [round(v) for v in s[1:4]]
-                                for s in samples]})
+                self._write_samples(path, 'result', lift, times, samples)
         except Exception as e:
             # Auch ein Programmfehler darf den Schlitten nicht im Dock
             # stehen lassen: Klipper schaltet dann die Motoren ab.
@@ -389,17 +418,21 @@ class DockTune:
             raise gcmd.error("DOCK_MEASURE T%d stopped: %s"
                              % (tool_nr, failure))
         self._write_line(path, {'triggers': triggers})
-        self._report(gcmd, tool_nr, dx, dy, triggers, lifts, path)
+        self._report(gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts, path)
 
-    def _report(self, gcmd, tool_nr, dx, dy, triggers, lifts, path):
+    def _report(self, gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts,
+                path):
         def med(key):
             return fit.median([lift[key] for lift in lifts])
 
         def num(value, fmt):
             return '-' if value is None else fmt % value
         trigger = fit.median(triggers)
+        depth = -geo['approach'][-1][2]
         result = {
             'offset': [dx, dy],
+            'depth': depth,
+            'entry': entry,
             'trigger_z': trigger,
             'trigger_spread': fit.spread(triggers),
             'trigger_missed': triggers.count(None),
@@ -415,6 +448,12 @@ class DockTune:
         lines = [
             "=== DOCK_MEASURE T%d, Versatz X %+.2f Y %+.2f ===" % (
                 tool_nr, dx, dy),
+            "Einfahren %.1f mm unter der Parkhoehe: Spitze %.2f g, Mittel "
+            "%.3f g, %s" % (
+                depth, entry['peak_g'], entry['rms_g'],
+                "kein Kontakt" if entry['contact_y'] is None
+                else "erster Kontakt %.1f mm vor dem Dock"
+                % entry['contact_y']),
             "Tap-Sensor schaltet %s mm unter der Parkhoehe (Streuung %s mm, "
             "%d von %d ohne Signal)" % (
                 num(None if trigger is None else -trigger, '%.3f'),

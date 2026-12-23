@@ -64,6 +64,8 @@ class Sim:
         self.on_head = 0
         self.trigger_below = 1.2      # Sensor schaltet so weit unter Park
         self.stuck = False
+        self.contact_below = 3.
+        self.pins_below = 9.          # so weit ragen die Pins herunter
         self.homes = True
         self.qgl = True
         self.state = 'standby'
@@ -196,7 +198,7 @@ class Sim:
         rnd = random.Random(1)
         out = []
         moves = [m for m in self.log if m[1] > start]
-        contact = PARK[1][2] - 3.
+        contact = PARK[1][2] - self.contact_below
         hit = None
         i = 0
         for k in range(int((end - start) * rate)):
@@ -211,6 +213,10 @@ class Sim:
             knock = 0.
             if hit is not None and t < hit + 0.02:
                 knock = 1.5 * fit.FREEFALL * math.sin((t - hit) * 2500.)
+            y = a[1] + (b[1] - a[1]) * f
+            if (a[1] != b[1] and y < PARK[1][1] + 6.
+                    and z > PARK[1][2] - self.pins_below):
+                knock += 0.5 * fit.FREEFALL * math.sin(t * 2500.)
             tilt = math.radians(1.) if z >= PARK[1][2] - 0.5 else 0.
             g = fit.FREEFALL
             out.append((t, g * math.sin(tilt) + knock + rnd.gauss(0, 100),
@@ -428,10 +434,13 @@ check("Altes Tool hinter der Sicherheitslinie wieder geholt",
 text = '\n'.join(sim.out)
 check("Bericht nennt Schalthoehe und Mesh",
       "1.200 mm unter der Parkhoehe" in text and "+0.120 mm" in text, text)
+check("Freies Einfahren: kein Kontakt",
+      res['entry']['contact_y'] is None and res['depth'] == 10.
+      and "kein Kontakt" in text, res['entry'])
 files = glob.glob(os.path.join(tmp, '*.jsonl'))
 lines = [json.loads(ln) for ln in open(files[0])] if files else []
-check("Rohdaten: Kopf, drei Huebe, Schalthoehen",
-      len(files) == 1 and len(lines) == 5 and len(lines[1]['samples']) > 1000,
+check("Rohdaten: Kopf, Einfahren, drei Huebe, Schalthoehen",
+      len(files) == 1 and len(lines) == 6 and len(lines[1]['samples']) > 1000,
       len(lines))
 
 sim, obj, tmp = setup()
@@ -440,6 +449,29 @@ err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1))
 check("Sensor schaltet nie: gemeldet statt abgebrochen",
       err is None and obj.results['1']['trigger_missed'] == 1
       and obj.results['1']['seated'] == 0, err)
+
+# Befund 350er, 23.12.2026: Pins ragen bis zur Einfahrhoehe herunter
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below = 11., 9.5
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1))
+res = obj.results['1']
+check("Schleifen beim Einfahren erkannt",
+      err is None and abs(res['entry']['contact_y'] - 6.) < 0.5, res)
+check("Stoss gleich nach Hubbeginn ist kein Rauschen",
+      abs(res['contact_z'] + 9.5) < 0.1 and res['noise_g'] < 0.05, res)
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below = 11., 9.5
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1, DEPTH=13))
+res = obj.results['1']
+check("DEPTH=13 faehrt frei ein und wieder heraus",
+      err is None and res['entry']['contact_y'] is None
+      and res['depth'] == 13. and abs(res['contact_z'] + 9.5) < 0.1
+      and all(m[3][2] <= PARK[1][2] - 13 for m in moves(sim)
+              if abs(m[2][1] - m[3][1]) > 1e-9), (err, res))
+sim, obj, tmp = setup()
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1, DEPTH=5))
+check("DEPTH kleiner als der Pfad faehrt nicht hoeher",
+      err is None and obj.results['1']['depth'] == 10., err)
 
 # --- Fehler im Dock -------------------------------------------------------
 for name, change in (

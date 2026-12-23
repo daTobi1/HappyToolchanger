@@ -1,15 +1,18 @@
 # Positionsprüfung und Testmessung im Dock
 
-Stand: Testversion, noch auf keinem Drucker gelaufen. Hintergrund und die
+Stand: Testversion, am 23.12.2026 erster Lauf am 350er mit T0. Hintergrund und die
 weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.md).
 
 | Befehl | Was er tut |
 |---|---|
 | `POSITION_CHECK [MAX=0.3]` | Homt X und Y neu und meldet, wie weit der Kopf neben der angenommenen Position stand. Über `MAX` bricht er mit einem Fehler ab. |
-| `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
+| `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
+
+`DEPTH` lässt den Schlitten tiefer unter dem Tool einfahren als der normale
+Pfad (10 mm unter der Parkhöhe), höchstens 20 mm. Höher geht nicht.
 
 ## Einbau
 
@@ -41,8 +44,10 @@ lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
 - **Schalthöhe:** Höhe unter der Parkposition, ab der der Tap-Sensor das Tool
   als aufgesetzt meldet. Ein kleiner Wert bedeutet wenig Reserve in Z.
 - **Stoß und Energie:** schneller Anteil der Beschleunigung am gedockten Tool,
-  während der Schlitten von unten einfährt. Rauschen und Motorbrummen werden
-  aus dem freien Stück des Hubs bestimmt.
+  während der Schlitten von unten einfährt. Das Rauschen kommt aus der
+  Ruhe vor dem Hub.
+- **Einfahren:** dieselbe Auswertung, während der Schlitten waagerecht unter
+  das Tool fährt. Schleifen die Pins, sieht man es hier.
 - **Neigung:** Winkel zwischen der Schwerkraftrichtung im Dock und auf dem
   Schlitten.
 
@@ -59,3 +64,19 @@ sollen aus diesen Läufen kommen.
 - Bei einem Fehler im Dock senkt der Schlitten ab, fährt heraus und nimmt das
   alte Tool wieder auf. Hängt das gemessene Tool noch am Schlitten, bleibt er
   stehen, statt es gegen das Dock zu ziehen.
+
+## Erster Lauf am 350er mit T0 (23.12.2026)
+
+- `POSITION_CHECK` viermal bestanden, größter Versatz X 0,056 und Y 0,130 mm.
+- T0 saß oben, der Tap-Sensor schaltet 4,8 mm unter der Parkhöhe, Neigung
+  1,39 Grad.
+- Am Drucker beobachtet: Die Pins schleifen beim Docken am Schlitten, Z steht
+  zu hoch. Dazu passt ein Stoß von 0,48 g etwa 9 bis 9,5 mm unter der Parkhöhe,
+  gleich nach Beginn des Hubs. Es schleift, wenn der leere Schlitten unter
+  T0 einfährt.
+- Zwei mögliche Ursachen: Die Einfahrtiefe von 10 mm reicht nicht, oder die
+  Parkhöhe (Z 352) ist zu hoch. Für die zweite spricht die Schalthöhe: 4,8 mm
+  statt der angestrebten rund 1 mm. Nächster Schritt: `DEPTH=14` gegen den
+  normalen Pfad.
+- Die erste Fassung wertete diesen Stoß als Rauschen. Energie und erster
+  Kontakt aus dieser Datei sind deshalb unbrauchbar.

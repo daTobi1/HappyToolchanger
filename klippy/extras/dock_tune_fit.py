@@ -42,6 +42,11 @@ def in_dock_zone(y, z, tools, clearance=100.):
                for safe_y, park_z in tools)
 
 
+def deepen(points, depth):
+    """Einfahrweg auf mindestens depth mm unter der Parkhoehe absenken."""
+    return [(x, y, min(z, -depth)) for x, y, z in points]
+
+
 def split_pickup_path(points):
     """points: Wegpunkte bis einschliesslich Sitz (dock_path_points()[0]).
     Rueckgabe: Wegpunkte bis unter das Tool. Der letzte Zug zum Sitz muss
@@ -102,29 +107,54 @@ def _rms(values):
         else 0.
 
 
-def analyse_lift(samples, times, low_z, top_z, free_mm=2.0, min_limit=0.2):
+def analyse_entry(samples, times, from_y, min_limit=0.2):
+    """Waagerechtes Einfahren unter das Tool, das im Dock haengt.
+
+    times: quiet (Beginn der Ruhe), move (Losfahren), end (angekommen).
+    from_y: Startabstand zum Dock in mm. Schleifen die Pins am Schlitten,
+    spuert es der Sensor im Tool. Rueckgabe ohne contact_y: nichts ueber
+    der Schwelle."""
+    samples = [s for s in samples if times['quiet'] <= s[0] <= times['end']]
+    res = highpass(samples)
+    quiet = [r for s, r in zip(samples, res) if s[0] < times['move']]
+    move = [(s[0], r) for s, r in zip(samples, res) if s[0] >= times['move']]
+    if min(len(quiet), len(move)) < 10:
+        raise ValueError("not enough accelerometer samples (%d/%d)"
+                         % (len(quiet), len(move)))
+    noise = _rms(quiet)
+    limit = max(min_limit, 6. * noise)
+    speed = from_y / (times['end'] - times['move'])
+    first = next((t for t, r in move if r > limit), None)
+    return {
+        'noise_g': round(noise, 4),
+        'rms_g': round(_rms([r for _t, r in move]), 4),
+        'peak_g': round(max(r for _t, r in move), 3),
+        'contact_y': None if first is None else round(
+            from_y - (first - times['move']) * speed, 2),
+    }
+
+
+def analyse_lift(samples, times, low_z, top_z, min_limit=0.2):
     """Ein Hub: Ruhe, langsam hoch, Halten, wieder runter.
 
     times: quiet (Beginn der Ruhe), up (Beginn des Hubs), top (oben
     angekommen), down (Beginn der Rueckfahrt), end (wieder unten).
-    Hoehen relativ zur Parkposition. Das Rauschen kommt aus der Ruhe und
-    aus den ersten free_mm des Hubs, in denen der Schlitten das Tool noch
-    nicht beruehrt: so zaehlt das Brummen der Motoren nicht als Stoss."""
+    Hoehen relativ zur Parkposition. Das Rauschen kommt nur aus der Ruhe:
+    im ersten Lauf am 350er (23.12.2026) stiess der Schlitten schon 0,5 mm
+    nach Beginn des Hubs an, einen sicher freien Weg gibt es nicht."""
     samples = [s for s in samples if times['quiet'] <= s[0] <= times['end']]
     res = highpass(samples)
     speed = (top_z - low_z) / (times['top'] - times['up'])
-    t_free = times['up'] + min(free_mm, (top_z - low_z) / 2.) / speed
 
     def part(t_from, t_to):
         return [(s[0], r) for s, r in zip(samples, res)
                 if t_from <= s[0] <= t_to]
     quiet = part(times['quiet'], times['up'])
-    free = part(times['up'] + 0.05, t_free)
-    lift = part(t_free, times['down'])
-    if min(len(quiet), len(free), len(lift)) < 10:
-        raise ValueError("not enough accelerometer samples (%d/%d/%d)"
-                         % (len(quiet), len(free), len(lift)))
-    noise = max(_rms([r for _t, r in quiet]), _rms([r for _t, r in free]))
+    lift = part(times['up'], times['down'])
+    if min(len(quiet), len(lift)) < 10:
+        raise ValueError("not enough accelerometer samples (%d/%d)"
+                         % (len(quiet), len(lift)))
+    noise = _rms([r for _t, r in quiet])
     limit = max(min_limit, 6. * noise)
 
     def height(t):
