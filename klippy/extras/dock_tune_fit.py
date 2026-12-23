@@ -366,12 +366,79 @@ def find_centre(points, reach=0.4, min_contrast=3.):
     return centre, quality
 
 
+def find_plateau(points, min_contrast=3., min_width=0.4, grid=0.05):
+    """Mitte einer Achse aus dem seitlichen Schub beim Hineingleiten.
+
+    points: {Versatz: [Schub]}, eine Sensorachse, mit Vorzeichen. Stehen
+    die Pins mittig vor den Oesen, schiebt nichts. Daneben druecken die
+    Fasen das Tool zur Seite, links und rechts in entgegengesetzte Richtung.
+    Gemessen an T0 des 350ers (23.12.2026, 86 Huebe): eine Ebene von etwa
+    -0,5 bis +0,1 mm, davor und dahinter aendert sich der Schub im selben
+    Sinn. Die Ebene liegt nicht bei null, das haengt vom Einbau des Sensors
+    ab. Angepasst wird c + sl*min(0, x-L) + sr*max(0, x-R).
+    Rueckgabe (Mitte, L, R, R2). ValueError, wenn nicht beide Flanken
+    klar zu sehen sind oder eine Gerade fast genauso gut passt: in Y stieg
+    der Schub an T0 gleichmaessig an, ohne Ebene."""
+    if len(points) < 6:
+        raise ValueError("only %d usable positions" % len(points))
+    xs = sorted(points)
+    ys = [median(points[x]) for x in xs]
+    noise = median([spread(points[x]) for x in xs])
+    mean = sum(ys) / len(ys)
+    total = sum((y - mean) ** 2 for y in ys)
+    if max(ys) - min(ys) < min_contrast * noise or total <= 0.:
+        raise ValueError("the offset changes the side push by %.4f g, "
+                         "repeats alone differ by %.4f g"
+                         % (max(ys) - min(ys), noise))
+    best = None
+    count = int(round((xs[-1] - xs[0]) / grid))
+    edges = [xs[0] + i * grid for i in range(1, count)]
+    for left in edges:
+        for right in edges:
+            if right - left < min_width - 1e-9:
+                continue
+            # Jede Flanke braucht einen Messpunkt, der sie festlegt
+            if not (xs[0] < left - 1e-9 and xs[-1] > right + 1e-9):
+                continue
+            base = [(1., min(0., x - left), max(0., x - right)) for x in xs]
+            try:
+                c, sl, sr = _least_squares(base, ys)
+            except ValueError:
+                continue
+            rest = sum((y - c - sl * b[1] - sr * b[2]) ** 2
+                       for b, y in zip(base, ys))
+            if best is None or rest < best[0]:
+                best = (rest, left, right, sl, sr)
+    if best is None:
+        raise ValueError("not enough different positions")
+    rest, left, right, sl, sr = best
+    quality = 1. - rest / total
+    rise_l, rise_r = abs(sl) * (left - xs[0]), abs(sr) * (xs[-1] - right)
+    if sl * sr <= 0. or min(rise_l, rise_r) < min_contrast * noise:
+        raise ValueError("the side push does not change clearly on both "
+                         "sides, the scan may be too narrow")
+    if quality < 0.85:
+        raise ValueError("the side push does not follow a clear curve "
+                         "(R2 %.2f)" % quality)
+    mx = sum(xs) / len(xs)
+    slope = (sum((x - mx) * (y - mean) for x, y in zip(xs, ys))
+             / sum((x - mx) ** 2 for x in xs))
+    line = sum((y - mean - slope * (x - mx)) ** 2 for x, y in zip(xs, ys))
+    if rest > 0.3 * line:
+        raise ValueError("the side push changes evenly, without a flat "
+                         "middle")
+    return (left + right) / 2., left, right, quality
+
+
 def _parabola(xs, ys):
     """Kleinste Quadrate fuer a*x^2 + b*x + c."""
-    s = [sum(x ** n for x in xs) for n in range(5)]
-    m = [[s[4], s[3], s[2], sum(x * x * y for x, y in zip(xs, ys))],
-         [s[3], s[2], s[1], sum(x * y for x, y in zip(xs, ys))],
-         [s[2], s[1], s[0], sum(ys)]]
+    return _least_squares([(x * x, x, 1.) for x in xs], ys)
+
+
+def _least_squares(base, ys):
+    """base: je Messwert drei Basiswerte. Rueckgabe der drei Faktoren."""
+    m = [[sum(b[i] * b[j] for b in base) for j in range(3)]
+         + [sum(b[i] * y for b, y in zip(base, ys))] for i in range(3)]
     for i in range(3):
         pivot = max(range(i, 3), key=lambda r: abs(m[r][i]))
         m[i], m[pivot] = m[pivot], m[i]
@@ -434,10 +501,23 @@ def analyse_lift(samples, times, low_z, top_z, min_limit=0.08):
         'contact_z': round(height(first), 3) if first is not None else None,
         'energy': round(energy, 5),
         'release_g': round(max([r for _t, r in release] or [0.]), 3),
+        # Seitlicher Schub mit Vorzeichen: Mittel der oberen 70 % des Hubs
+        # minus Ruhe, je Sensorachse in g. Fester Abschnitt statt "ab
+        # Kontakt": den findet ein rauschender Sensor nicht verlaesslich.
+        'push': _difference(
+            mean_vector(samples, times['quiet'], times['up']),
+            mean_vector(samples, times['up'] + 0.3 * (
+                times['top'] - times['up']), times['top'])),
         'tilt_deg': _round(angle_deg(
             mean_vector(samples, times['quiet'], times['up']),
             mean_vector(samples, times['top'] + settle, times['down'])), 3),
     }
+
+
+def _difference(a, b):
+    if a is None or b is None:
+        return None
+    return [round((q - p) / FREEFALL, 5) for p, q in zip(a, b)]
 
 
 def _round(value, digits):

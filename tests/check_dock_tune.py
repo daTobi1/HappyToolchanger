@@ -257,8 +257,12 @@ class Sim:
             tilt = math.radians(3. if jam else 1.) \
                 if z >= PARK[1][2] - self.trigger_below or jam else 0.
             g = fit.FREEFALL
+            push = 0.
+            if hit is not None and self.best:
+                d = a[0] - PARK[1][0] - self.best[0]
+                push = 0.009 * g * (min(0., d + 0.3) + max(0., d - 0.3))
             out.append((t, g * math.sin(tilt) + knock + rnd.gauss(0, 100),
-                        rnd.gauss(0, 100),
+                        push + rnd.gauss(0, 100),
                         g * math.cos(tilt) + rnd.gauss(0, 100)))
         return out
 
@@ -707,6 +711,33 @@ for name, change in (
     check("DOCK_PREPARE %s abgelehnt" % name,
           err and not sim.log and not sim.scripts, err)
 
+# Seitlicher Schub von T0 am 350er, 23.12.2026, in mg (86 Huebe)
+T0_PUSH_X = {-.8: -.2, -.6: -1.9, -.4: -2.7, -.2: -3., 0.: -2.8, .2: -3.2,
+             .4: -4.5, .6: -5.5, .8: -6.}
+T0_PUSH_Y = {-.8: 12.4, -.6: 13.4, -.4: 14.1, -.2: 14.6, 0.: 14.6, .2: 15.3,
+             .4: 16.2, .6: 17.5, .8: 17.4}
+
+
+def spread_out(table):
+    return {x: [(v - .2) / 1000., v / 1000., (v + .2) / 1000.]
+            for x, v in table.items()}
+
+
+centre, left, right, _q = fit.find_plateau(spread_out(T0_PUSH_X))
+check("Schub von T0 in X: Ebene von -0,5 bis +0,1, Mitte -0,2",
+      abs(centre + 0.2) < 0.03 and abs(left + 0.5) < 0.06
+      and abs(right - 0.1) < 0.06, (centre, left, right))
+for name, pts in (
+        ("gleichmaessiger Anstieg (Y von T0)", spread_out(T0_PUSH_Y)),
+        ("nur eine Flanke", spread_out({x: v for x, v in T0_PUSH_X.items()
+                                        if x <= 0.2})),
+        ("flach", {x: [0.001, 0.0012] for x in T0_PUSH_X})):
+    try:
+        fit.find_plateau(pts)
+        check("Keine Ebene: " + name, False)
+    except ValueError:
+        check("Keine Ebene: " + name, True)
+
 # --- DOCK_AUTO ------------------------------------------------------------
 CFG = """[tool T0]
 params_park_z: 352.0
@@ -780,7 +811,7 @@ check("DOCK_AUTO: neue Hoehe, Y und Tiefe gelten",
       and params['params_pickup_path'][0]['z'] == -8.5,
       (err, params, sim.out[-1]))
 check("DOCK_AUTO: in die Datei des Tools geschrieben, mit Sicherung",
-      "params_park_y: -8.70" in saved and "params_park_z: 348.9" in saved
+      "params_park_x: 74.00" in saved and "params_park_y: -8.70" in saved and "params_park_z: 348.9" in saved
       and "params_dropoff_path: [" in saved and "[fan x]\nparams_park_z: 7"
       in saved and len(glob.glob(os.path.join(
           os.path.dirname(cfg), '..', 'backups', 'dock_tune-*', 'T1.cfg')))
@@ -817,6 +848,22 @@ err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='all'))
 check("T=ALL: bereitet vor, laesst Tools ohne Sensor aus",
       sim.scripts[:3] == ["G28", "QUAD_GANTRY_LEVEL", "G28 Z"]
       and any("T0: ausgelassen" in o for o in sim.out), (err, sim.scripts))
+sim, obj, cfg = auto_setup(too_far=0.2, best=(-0.2, 0.))
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1', X=1))
+check("X=1: stellt auch X ueber den seitlichen Schub ein",
+      err is None
+      and abs(sim.tc.tools[1].params['params_park_x'] - 73.8) < 0.03 and "params_park_x: 73.8" in open(cfg).read(),
+      (err, sim.out[-1]))
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1', X=1))
+check("X=1: zweiter Lauf laesst alles, wie es ist",
+      err is None and "passt schon" in sim.out[-1]
+      and "passt" in sim.out[-1].split("passt schon")[1], sim.out[-1])
+sim, obj, cfg = auto_setup()
+os.remove(cfg)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+check("Datei des Tools fehlt: gar nicht erst losfahren",
+      err is None and not sim.log and "nicht gemessen" in sim.out[-1],
+      (err, sim.out[-1]))
 sim, obj, cfg = auto_setup()
 sim.state = 'printing'
 err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
@@ -888,17 +935,15 @@ sim, obj, tmp = setup()
 sim.best = (-0.35, 0.)
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
 xy = obj.results.get('1', {}).get('xy', {})
-check("Mitte weit daneben: sucht dort weiter",
-      err is None and abs(xy['x']['centre'] + 0.35) < 0.06
-      and max(p['offset'] for p in xy['x']['points']) <= 0.4
-      and min(p['offset'] for p in xy['x']['points']) <= -0.6, (err, xy))
+check("Mitte weit daneben wird gefunden",
+      err is None and abs(xy['x']['centre'] + 0.35) < 0.06, (err, xy))
 sim, obj, tmp = setup()
 sim.best = (-1.2, 0.)
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
 xy = obj.results.get('1', {}).get('xy', {})
 check("Mitte ausserhalb: X ohne Vorschlag statt eines falschen",
-      err is None and xy['x']['centre'] is None
-      and "edge" in xy['x']['reason'], (err, xy))
+      err is None and xy['x']['centre'] is None and xy['x']['reason'],
+      (err, xy))
 sim, obj, tmp = setup()
 sim.best, sim.steep = (-0.3, 0.), 12.
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))

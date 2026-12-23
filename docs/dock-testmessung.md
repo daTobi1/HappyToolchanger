@@ -9,7 +9,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
-| `DOCK_AUTO T=<n>` oder `T=ALL` `[SAVE=1]` | Alles in einem, ohne Hilfe von außen: misst das Tool, bestimmt Parkhöhe, Y und Einfahrtiefe, prüft sie und schreibt sie in die Config-Datei des Tools. |
+| `DOCK_AUTO T=<n>` oder `T=ALL` `[SAVE=1] [X=0]` | Alles in einem, ohne Hilfe von außen: misst das Tool, bestimmt Parkhöhe, Y und Einfahrtiefe, prüft sie und schreibt sie in die Config-Datei des Tools. |
 | `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL`, `G28 Z`. Vor jeder Messreihe statt der einzelnen Befehle. |
 | `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
@@ -103,8 +103,11 @@ Schlitten, Sensor meldet etwas Unerwartetes) bricht der ganze Lauf ab. `SAVE=0`
 testet nur, die Werte gelten dann bis zum Neustart.
 
 `T=ALL` lässt Tools ohne Beschleunigungssensor aus, dazu alle aus `auto_skip` in
-`[dock_tune]`, zum Beispiel `auto_skip: 3` für ein Tool mit defektem Sensor. X
-stellt der Befehl nicht ein: die Messungen an T0 zeigten dort keine klare Mitte.
+`[dock_tune]`, zum Beispiel `auto_skip: 3` für ein Tool mit defektem Sensor.
+
+Mit `X=1` (oder `auto_x: 1` in `[dock_tune]`) stellt der Befehl nach Höhe und Y
+auch X ein, über den seitlichen Schub wie bei `DOCK_XY`. Das dauert je Tool etwa
+fünf Minuten länger. Findet er keine klare Mitte, bleibt X.
 
 Die Werte stehen danach nur auf dem Drucker. Ins Repo kommen sie mit dem nächsten
 Abgleich.
@@ -153,7 +156,19 @@ deshalb gehört beim ersten Mal jemand daneben.
 
 ## Wie DOCK_XY sucht
 
-1. Zuerst X, dann Y auf der gefundenen Mitte von X. Gemessen wird die Höhe der
+**X über den seitlichen Schub.** Stehen die Pins mittig vor den Ösen, schiebt
+beim Hineingleiten nichts zur Seite. Daneben drücken die Fasen das Tool weg,
+links und rechts in entgegengesetzte Richtung. Der Befehl tastet die ganze Breite
+ab (`RANGE`, 0,8 mm nach jeder Seite), bildet je Hub den Mittelwert jeder
+Sensorachse über die oberen 70 % des Hubs minus Ruhe und sucht die Ebene
+zwischen den beiden Flanken. Ihre Mitte ist der Vorschlag. Keinen gibt es, wenn
+nicht beide Flanken klar zu sehen sind oder der Schub gleichmäßig ansteigt.
+Gemessen an T0 (86 Hübe aus drei Läufen): Ebene von −0,5 bis +0,1 mm, Mitte bei
+−0,2 mm. In Y stieg der Schub ohne Ebene an, deshalb gilt dort weiter:
+
+**Y über die Berührungshöhe.**
+
+1. Y wird auf der gefundenen Mitte von X gemessen. Gemessen wird die Höhe der
    ersten Berührung: mittig gleiten die Pins am weitesten in die Ösen, daneben
    treffen sie früher auf den Rand.
 2. Ab der bisherigen Position klettert die Suche in Schritten von `STEP` zur

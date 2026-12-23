@@ -57,6 +57,8 @@ class DockTune:
         # Tools, die DOCK_AUTO T=ALL auslaesst, z.B. "3"
         self.auto_skip = [int(n) for n in str(
             config.get('auto_skip', '') or '').replace(',', ' ').split()]
+        # DOCK_AUTO stellt auch X ein, ueber den seitlichen Schub
+        self.auto_x = int(config.getint('auto_x', 0, minval=0, maxval=1))
         self._entry = None
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
@@ -503,14 +505,16 @@ class DockTune:
 
     cmd_DOCK_AUTO_help = (
         "Measure a docked tool, test new dock values and save them to the "
-        "tool's config file. T=<n> or T=ALL [SAVE=1]. The bed must be empty")
+        "tool's config file. T=<n> or T=ALL [SAVE=1] [X=<0|1>: also centre "
+        "X by the side push]. The bed must be empty")
 
-    AUTO_KEYS = ('params_park_y', 'params_park_z', 'params_dropoff_path',
-                 'params_pickup_path')
+    AUTO_KEYS = ('params_park_x', 'params_park_y', 'params_park_z',
+                 'params_dropoff_path', 'params_pickup_path')
 
     def cmd_DOCK_AUTO(self, gcmd):
         which = gcmd.get('T').strip().upper()
         save = gcmd.get_int('SAVE', 1, minval=0, maxval=1)
+        with_x = gcmd.get_int('X', self.auto_x, minval=0, maxval=1)
         tc = self.printer.lookup_object('toolchanger')
         offset = self.printer.lookup_object('offset')
         lines = []
@@ -539,12 +543,12 @@ class DockTune:
             self._prepare(gcmd)
         for nr in numbers:
             gcmd.respond_info("=== DOCK_AUTO T%d ===" % nr)
-            text = self._auto_tool(gcmd, nr, save)
+            text = self._auto_tool(gcmd, nr, save, with_x)
             lines.append("T%d: %s" % (nr, text))
             gcmd.respond_info(lines[-1])
         gcmd.respond_info("=== DOCK_AUTO fertig ===\n" + '\n'.join(lines))
 
-    def _auto_tool(self, gcmd, nr, save):
+    def _auto_tool(self, gcmd, nr, save, with_x):
         """Rueckgabe: Ergebnis in einem Satz. Ohne Erfolg gelten danach
         wieder die alten Werte."""
         tc = self.printer.lookup_object('toolchanger')
@@ -555,14 +559,21 @@ class DockTune:
         if len(old) != len(self.AUTO_KEYS):
             raise gcmd.error("T%d lacks one of %s" % (
                 nr, ', '.join(self.AUTO_KEYS)))
+        if save:
+            # Vor der ersten Bewegung: laesst sich nachher speichern?
+            try:
+                self._auto_file(tool)
+            except (OSError, ValueError) as e:
+                return ("nicht gemessen, die Werte liessen sich nicht "
+                        "speichern (%s)" % e)
         done = False
         try:
-            new, text = self._auto_find(gcmd, nr, tool, old)
-            if new is None:
-                return text
+            new, parts = self._auto_find(gcmd, nr, tool, old)
+            if with_x:
+                self._auto_x(gcmd, nr, tool, new, parts)
             if new == old:
                 done = True
-                return text
+                return ', '.join(["passt schon, nichts geaendert"] + parts)
             self._auto_verify(gcmd, nr, tool, tc)
             done = True
         except _AutoFailed as e:
@@ -570,6 +581,7 @@ class DockTune:
         finally:
             if not done:
                 tool.params.update(old)
+        text = ', '.join(parts)
         if not save:
             return text + ". Nicht gespeichert (SAVE=0), gilt bis zum Neustart"
         try:
@@ -579,10 +591,45 @@ class DockTune:
                            "zum Neustart, bitte von Hand eintragen" % e)
         return text + ". Gespeichert in %s" % path
 
+    def _auto_x(self, gcmd, nr, tool, new, parts):
+        """Mitte in X aus dem seitlichen Schub. Aendert new und parts."""
+        state = {}
+
+        def work(geo, chip, path):
+            try:
+                state['axis'] = self._scan_axis(
+                    nr, geo, chip, path, 0, [0., 0.], 0.8, 0.2,
+                    self.repeats, by_push=True)
+            finally:
+                self._recentre(nr, geo)
+        geo, _entry, _path = self._with_docked_tool(
+            gcmd, nr, 0., 0., 0., False, work)
+        park_x = geo['park'][0]
+        centre = state['axis']['centre']
+        if centre is None:
+            parts.append("X bleibt %.2f (keine klare Mitte: %s)" % (
+                park_x, state['axis']['reason']))
+        elif abs(centre) < 0.05:
+            parts.append("X %.2f passt" % park_x)
+        elif abs(centre) > self.max_offset:
+            parts.append("X bleibt %.2f (die Mitte laege %+.2f mm daneben, "
+                         "mehr als max_offset)" % (park_x, centre))
+        else:
+            new['params_park_x'] = round(park_x + centre, 2)
+            tool.params['params_park_x'] = new['params_park_x']
+            parts.append("X %.2f -> %.2f" % (park_x, new['params_park_x']))
+
+    def _recentre(self, tool_nr, geo):
+        """Nach versetzten Hueben zurueck unter die Parkposition. Seitlich
+        nur unter dem Tool, dort sind die Pins frei."""
+        self._move(z=geo['park'][2] + geo['approach'][-1][2])
+        if not self._seated(tool_nr):
+            self._move(geo['park'][0], geo['park'][1])
+
     def _auto_find(self, gcmd, nr, tool, old):
         """Messen, neue Werte bestimmen und pruefen, ob das Tool damit frei
         kommt. Setzt die neuen Werte zur Laufzeit.
-        Rueckgabe (Werte oder None, Text)."""
+        Rueckgabe (alle Werte, Liste der Aenderungen als Text)."""
         geo, triggers, lifts = self._measure(
             gcmd, nr, self.repeats, 0., 0., 0.)
         entry = self.results[str(nr)]['entry']
@@ -609,7 +656,7 @@ class DockTune:
                 raise _AutoFailed(
                     "die Hoehe passt, der Schlitten beruehrt beim Einfahren "
                     "aber etwas (%.1f mm vor dem Dock)" % entry['contact_y'])
-            return old, "passt schon, nichts geaendert"
+            return dict(old), []
         # Vom Dock weg zeigt der Einfahrweg
         away = 1. if geo['approach'][0][1] >= 0. else -1.
         shift = self.auto_y_step if knock else 0.
@@ -639,19 +686,19 @@ class DockTune:
             raise _AutoFailed("das Tool kommt auf %.2f mm nicht frei aus dem "
                               "Dock (frei bis %.2f mm)"
                               % (new_z, release['lowest_free']))
-        new = {
+        new = dict(old, **{
             'params_park_y': round(park_y + away * shift, 3),
             'params_park_z': new_z,
             'params_dropoff_path': fit.set_path_depth(
                 old['params_dropoff_path'], depth),
             'params_pickup_path': fit.set_path_depth(
                 old['params_pickup_path'], depth),
-        }
+        })
         tool.params.update(new)
-        return new, ("Parkhoehe %.2f -> %.2f, Y %.2f -> %.2f, Einfahrtiefe "
+        return new, [("Parkhoehe %.2f -> %.2f, Y %.2f -> %.2f, Einfahrtiefe "
                      "%.1f -> %.1f mm" % (
                          park_z, new_z, park_y, new['params_park_y'],
-                         old_depth, depth))
+                         old_depth, depth))]
 
     def _auto_verify(self, gcmd, nr, tool, tc):
         """Mit den neuen Werten: messen, dann ein echter Wechsel."""
@@ -683,9 +730,8 @@ class DockTune:
                 raise gcmd.error("After dropping T%d the tap sensors see %s "
                                  "- stopped" % (nr, found or 'none'))
 
-    def _auto_save(self, tool, new):
-        """Schreibt die Werte in die Datei mit dem Abschnitt des Tools.
-        Die alte Datei kommt nach backups/dock_tune-<Zeit>/."""
+    def _auto_file(self, tool):
+        """(Config-Ordner, Datei mit dem Abschnitt des Tools, ihr Text)"""
         start = os.path.abspath(os.path.expanduser(
             self.printer.get_start_args().get('config_file', '')))
         root = os.path.dirname(start)
@@ -710,8 +756,14 @@ class DockTune:
         if len(hits) != 1:
             raise ValueError("%s found in %d config files" % (
                 head, len(hits)))
-        path, text = hits[0]
+        return (root,) + hits[0]
+
+    def _auto_save(self, tool, new):
+        """Schreibt die Werte in die Datei mit dem Abschnitt des Tools.
+        Die alte Datei kommt nach backups/dock_tune-<Zeit>/."""
+        root, path, text = self._auto_file(tool)
         values = {
+            'params_park_x': "%.2f" % new['params_park_x'],
             'params_park_y': "%.2f" % new['params_park_y'],
             'params_park_z': "%.3f" % new['params_park_z'],
             'params_dropoff_path': repr(new['params_dropoff_path']),
@@ -719,7 +771,7 @@ class DockTune:
         }
         changed = fit.update_section(
             text, tool.name, values,
-            "# DOCK_AUTO: Hoehe, Y und Einfahrtiefe gemessen am %s"
+            "# DOCK_AUTO: Dockwerte gemessen am %s"
             % time.strftime("%Y-%m-%d %H:%M"))
         backup = os.path.join(root, 'backups',
                               'dock_tune-' + time.strftime("%Y%m%d-%H%M%S"))
@@ -775,7 +827,8 @@ class DockTune:
 
     cmd_DOCK_XY_help = (
         "Lift a docked tool with small X/Y offsets and look for the position "
-        "where the pins touch it latest. Saves nothing. T=<n> "
+        "where the pins slide in without a side push (X) and touch latest "
+        "(Y). Saves nothing. T=<n> "
         "[RANGE=0.8] [STEP=0.2] [REPEATS=3]")
 
     def cmd_DOCK_XY(self, gcmd):
@@ -796,14 +849,11 @@ class DockTune:
                 for i, name in enumerate('xy'):
                     axes[name] = self._scan_axis(
                         tool_nr, geo, chip, path, i, centre, reach, step,
-                        repeats)
+                        repeats, by_push=(name == 'x'))
                     if axes[name]['centre'] is not None:
                         centre[i] = axes[name]['centre']
             finally:
-                # Seitlich nur unter dem Tool, dort sind die Pins frei
-                self._move(z=geo['park'][2] + geo['approach'][-1][2])
-                if not self._seated(tool_nr):
-                    self._move(x, y)
+                self._recentre(tool_nr, geo)
         geo, _entry, path = self._with_docked_tool(
             gcmd, tool_nr, 0., 0., 0., True, work)
         old = dict(self.results.get(str(tool_nr), {}), xy=axes)
@@ -817,6 +867,13 @@ class DockTune:
                                  else "%.3f" % p['contact_z'])
                 for p in axis['points']) + " (erste Beruehrung relativ zur "
                          "Parkhoehe, hoechster Wert = Mitte)")
+            if axis.get('sensor_axis') is not None:
+                k = axis['sensor_axis']
+                lines.append("%s: " % name.upper() + ', '.join(
+                    "%+.2f mm %+.1f" % (p['offset'], p['push'][k] * 1000.)
+                    for p in axis['points'] if p['push']) + " (seitlicher "
+                    "Schub in mg, Sensorachse %s, Ebene %+.2f bis %+.2f mm)"
+                    % ('xyz'[k], axis['plateau'][0], axis['plateau'][1]))
             lines.append("%s: Stoss hoechstens %.2f g, Tool sass %s" % (
                 name.upper(), max(p['peak_g'] for p in axis['points']),
                 "ueberall" if all(p['seated'] for p in axis['points'])
@@ -834,12 +891,13 @@ class DockTune:
         gcmd.respond_info('\n'.join(lines))
 
     def _scan_axis(self, tool_nr, geo, chip, path, index, centre, reach,
-                   step, repeats):
-        """Eine Achse: zur spaetesten Beruehrung klettern und um sie herum
-        messen. Wo es deutlich rauer wird oder das Tool nicht sitzt, geht es
-        nicht weiter."""
+                   step, repeats, by_push=False):
+        """Eine Achse abtasten. Wo es deutlich rauer wird oder das Tool
+        nicht sitzt, geht es nicht weiter.
+        by_push: die ganze Breite, Mitte aus dem seitlichen Schub.
+        Sonst: zur spaetesten Beruehrung klettern und um sie herum messen."""
         x, y, _z = geo['park']
-        values, points, heights = {}, [], {}
+        values, points, heights, pushes = {}, [], {}, {}
 
         def lift_at(offset):
             pos = [x + centre[0], y + centre[1]]
@@ -862,11 +920,17 @@ class DockTune:
             points.append({
                 'offset': offset, 'seated': seated,
                 'contact_z': fit.median(contacts),
+                'push': None,
                 'energy': fit.median([lift['energy'] for lift in lifts]),
                 'peak_g': max(lift['peak_g'] for lift in lifts),
                 'tilt_deg': fit.median([lift['tilt_deg'] for lift in lifts])})
             if seated and None not in contacts:
                 values[offset] = contacts
+            vectors = [lift['push'] for lift in lifts]
+            if seated and None not in vectors:
+                pushes[offset] = vectors
+                points[-1]['push'] = [fit.median([v[k] for v in vectors])
+                                      for k in range(3)]
             return points[-1]
         middle = lift_at(0.)
         if not middle['seated']:
@@ -874,7 +938,15 @@ class DockTune:
                 "T%d does not seat at its current position" % tool_nr)
         limit = max(1., 2. * middle['peak_g'])
         heights[0.] = middle['contact_z']
-        while True:
+        count = int(reach / step + 1e-6)
+        open_sides = [1., -1.] if by_push else []
+        for n in range(1, count + 1):
+            # Abwechselnd nach beiden Seiten, damit Drift beide gleich trifft
+            for side in list(open_sides):
+                point = lift_at(round(side * n * step, 3))
+                if not point['seated'] or point['peak_g'] > limit:
+                    open_sides.remove(side)
+        while not by_push:
             offset = fit.next_offset(heights, step, reach)
             if offset is None:
                 break
@@ -883,11 +955,34 @@ class DockTune:
             heights[offset] = None if rough else point['contact_z']
         points.sort(key=lambda p: p['offset'])
         result = {'points': points, 'centre': None, 'reason': None}
+        if by_push:
+            return self._push_centre(result, pushes)
         try:
             found, quality = fit.find_centre(values, 2. * step)
             result.update(centre=round(found, 2), quality=round(quality, 3))
         except ValueError as e:
             result['reason'] = str(e)
+        return result
+
+    def _push_centre(self, result, pushes):
+        """Welche Sensorachse zur Maschinenachse gehoert, haengt vom Einbau
+        ab: die mit der klarsten Ebene zaehlt."""
+        best = None
+        for k in range(3):
+            try:
+                found = fit.find_plateau(
+                    {x: [v[k] for v in vectors]
+                     for x, vectors in pushes.items()})
+            except ValueError as e:
+                result['reason'] = result['reason'] or str(e)
+                continue
+            if best is None or found[3] > best[1][3]:
+                best = (k, found)
+        if best is not None:
+            k, (centre, left, right, quality) = best
+            result.update(centre=round(centre, 2), quality=round(quality, 3),
+                          sensor_axis=k, reason=None,
+                          plateau=[round(left, 2), round(right, 2)])
         return result
 
     def _release_test(self, gcmd, tool_nr, geo, chip, wanted, step, wait,
