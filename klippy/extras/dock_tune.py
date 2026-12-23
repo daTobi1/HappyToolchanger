@@ -939,6 +939,11 @@ class DockTune:
         if step * 2. > reach + 1e-6:
             raise gcmd.error("RANGE must be at least twice STEP")
         repeats = gcmd.get_int('REPEATS', 3, minval=2, maxval=5)
+        # Versuch: schneller heben, damit die Fase der Pins auch in Y einen
+        # messbaren seitlichen Schub gibt. PUSH_Y=1 wertet Y wie X aus.
+        speed = gcmd.get_float('SPEED', self.lift_speed, minval=1.,
+                               maxval=10.)
+        push_y = gcmd.get_int('PUSH_Y', 0, minval=0, maxval=1)
         axes = {}
         centre = [0., 0.]
 
@@ -948,13 +953,18 @@ class DockTune:
                 for i, name in enumerate('xy'):
                     axes[name] = self._scan_axis(
                         tool_nr, geo, chip, path, i, centre, reach, step,
-                        repeats, by_push=(name == 'x'))
+                        repeats, by_push=(name == 'x' or bool(push_y)))
                     if axes[name]['centre'] is not None:
                         centre[i] = axes[name]['centre']
             finally:
                 self._recentre(tool_nr, geo)
-        geo, _entry, path = self._with_docked_tool(
-            gcmd, tool_nr, 0., 0., 0., True, work)
+        normal_speed = self.lift_speed
+        self.lift_speed = speed
+        try:
+            geo, _entry, path = self._with_docked_tool(
+                gcmd, tool_nr, 0., 0., 0., True, work)
+        finally:
+            self.lift_speed = normal_speed
         old = dict(self.results.get(str(tool_nr), {}), xy=axes)
         self.results = dict(self.results, **{str(tool_nr): old})
         lines = ["=== DOCK_XY T%d: Vorschlag, nichts gespeichert ===" % (

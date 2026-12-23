@@ -968,6 +968,11 @@ xy = obj.results.get('1', {}).get('xy', {})
 hard_lifts = [json.loads(line)['xy'] for line
               in open(max(glob.glob(os.path.join(tmp, '*.jsonl'))))
               if line.startswith('{"xy"')]
+sim2, obj2, _tmp2 = setup()
+err2 = error_of(obj2.cmd_DOCK_XY, Gcmd(sim2, T=1, SPEED=8, PUSH_Y=1))
+check("DOCK_XY SPEED/PUSH_Y: laeuft, Hubgeschwindigkeit danach wie vorher",
+      err2 is None and obj2.lift_speed == 3.
+      and 'y' in obj2.results['1']['xy'], (err2, obj2.lift_speed))
 check("Raue Stelle: nach dem ersten harten Schlag kein weiterer Hub dort",
       [l['offset'] for l in hard_lifts].count([0.2, 0.0]) == 1
       and [l['offset'] for l in hard_lifts].count([-0.2, 0.0]) == 3,
