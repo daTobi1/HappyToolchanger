@@ -84,6 +84,8 @@ class Sim:
         self.pickup_fails = False
         self.scripts = []
         self.home_z = []
+        self.too_far = 0.             # so weit vor dem Ende stoesst es an
+        self.config_file = ''
 
     # Klipper-Objekte, alle in einem
     def lookup_object(self, name, default='raise'):
@@ -106,6 +108,9 @@ class Sim:
 
     def register_event_handler(self, name, cb):
         self.handlers[name] = cb
+
+    def get_start_args(self):
+        return {'config_file': self.config_file}
 
     def is_shutdown(self):
         return self.shutdown
@@ -176,6 +181,8 @@ class Sim:
         self.scripts.append(script)
         if script.startswith("G28"):
             self.home_z.append(self.pos[2])
+        if script == "G28":
+            self.homed = 'xyz'
         if script == "G28 X Y" and self.homes:
             dx, dy = self.offset_mm
             self.ref['stepper_x'] -= dx + dy
@@ -243,6 +250,8 @@ class Sim:
             if (a[1] != b[1] and y < PARK[1][1] + 6.
                     and z > PARK[1][2] - self.pins_below):
                 knock += 0.5 * fit.FREEFALL * math.sin(t * 2500.)
+            if a[1] != b[1] and y < PARK[1][1] + self.too_far:
+                knock += 0.17 * fit.FREEFALL * math.sin(t * 2500.)
             jam = (y - PARK[1][1] > 3. and z > PARK[1][2] - 5.
                    and z - 2. < self.free_z - 1e-9)
             tilt = math.radians(3. if jam else 1.) \
@@ -274,6 +283,9 @@ class Gcmd:
                 maxval is not None and v > maxval):
             raise CommandError("%s out of range" % name)
         return v
+
+    def get(self, name, default=None):
+        return str(self._get(name, default, str, None, None))
 
     def get_int(self, name, default=None, minval=None, maxval=None):
         return self._get(name, default, int, minval, maxval)
@@ -694,6 +706,116 @@ for name, change in (
     err = error_of(obj.cmd_DOCK_PREPARE, Gcmd(sim))
     check("DOCK_PREPARE %s abgelehnt" % name,
           err and not sim.log and not sim.scripts, err)
+
+# --- DOCK_AUTO ------------------------------------------------------------
+CFG = """[tool T0]
+params_park_z: 352.0
+
+[T1]
+tool_number: 1
+params_park_x: 74.00
+params_park_y: -9.0
+#params_park_z: 1
+params_park_z: 352.000
+# alt
+extruder: extruder1
+
+[fan x]
+params_park_z: 7
+"""
+new_text = fit.update_section(
+    CFG, 'T1', {'params_park_y': '-8.70', 'params_park_z': '348.900',
+                'params_pickup_path': '[1]'}, "# DOCK_AUTO: heute")
+check("Config: nur der Abschnitt des Tools aendert sich",
+      new_text == CFG.replace("params_park_y: -9.0", "# DOCK_AUTO: heute\n"
+                              "params_park_y: -8.70").replace(
+          "params_park_z: 352.000", "params_park_z: 348.900\n"
+          "params_pickup_path: [1]"), new_text)
+again = fit.update_section(new_text, 'T1', {'params_park_y': '-8.40'},
+                           "# DOCK_AUTO: morgen")
+check("Config: alter Vermerk wird ersetzt",
+      again.count("DOCK_AUTO") == 1 and "morgen\nparams_park_y: -8.40"
+      in again, again)
+try:
+    fit.update_section(CFG, 'T9', {'a': '1'})
+    check("Config: fehlender Abschnitt ist ein Fehler", False)
+except ValueError:
+    check("Config: fehlender Abschnitt ist ein Fehler", True)
+check("Pfadtiefe setzen, auch flacher",
+      fit.set_path_depth(DROP, 8.5)[2:] == [{'z': -8.5, 'y': 0},
+                                            {'z': -8.5, 'y': 16}]
+      and fit.path_depth(DROP) == 10.)
+
+
+def auto_setup(**change):
+    sim, obj, tmp = setup()
+    sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.7
+    for key, value in change.items():
+        setattr(sim, key, value)
+    folder = os.path.join(tmp, 'cfg')
+    os.makedirs(os.path.join(folder, 'tools'))
+    os.makedirs(os.path.join(folder, 'backups', 'alt'))
+    sim.config_file = os.path.join(folder, 'printer.cfg')
+    for name in (sim.config_file, os.path.join(folder, 'backups', 'alt',
+                                               'T1.cfg')):
+        with open(name, 'w') as f:
+            f.write(CFG if 'alt' in name else "[include tools/*.cfg]\n")
+    with open(os.path.join(folder, 'tools', 'T1.cfg'), 'w') as f:
+        f.write(CFG)
+    return sim, obj, os.path.join(folder, 'tools', 'T1.cfg')
+
+
+sim, obj, cfg = auto_setup(too_far=0.2)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+params = sim.tc.tools[1].params
+saved = open(cfg).read()
+check("DOCK_AUTO: neue Hoehe, Y und Tiefe gelten",
+      err is None and abs(params['params_park_z'] - 348.9) < 0.02
+      and abs(params['params_park_y'] + 8.7) < 1e-6
+      and params['params_pickup_path'][0]['z'] == -8.5,
+      (err, params, sim.out[-1]))
+check("DOCK_AUTO: in die Datei des Tools geschrieben, mit Sicherung",
+      "params_park_y: -8.70" in saved and "params_park_z: 348.9" in saved
+      and "params_dropoff_path: [" in saved and "[fan x]\nparams_park_z: 7"
+      in saved and len(glob.glob(os.path.join(
+          os.path.dirname(cfg), '..', 'backups', 'dock_tune-*', 'T1.cfg')))
+      == 1, saved)
+check("DOCK_AUTO: echter Wechsel mit dem Tool, altes wieder montiert",
+      ('select', 'T1', SAFE_Y) in sim.events and sim.on_head == 0,
+      sim.events)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+check("DOCK_AUTO: zweiter Lauf aendert nichts mehr",
+      err is None and "passt schon" in sim.out[-1]
+      and open(cfg).read() == saved, (err, sim.out[-1]))
+sim, obj, cfg = auto_setup(too_far=0.2)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1', SAVE=0))
+check("SAVE=0 schreibt nichts",
+      err is None and open(cfg).read() == CFG
+      and sim.tc.tools[1].params['params_park_z'] < 350., err)
+sim, obj, cfg = auto_setup(too_far=1.5)
+before = dict(sim.tc.tools[1].params)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+check("Stoss bleibt: alte Werte, nichts gespeichert, kein Abbruch",
+      err is None and sim.tc.tools[1].params == before
+      and open(cfg).read() == CFG and "nichts geaendert" in sim.out[-1]
+      and sim.on_head == 0, (err, sim.out[-1]))
+sim, obj, cfg = auto_setup(free_z=350.)
+before = dict(sim.tc.tools[1].params)
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+check("Kommt tiefer nicht frei: alte Werte, nichts gespeichert",
+      sim.tc.tools[1].params == before and open(cfg).read() == CFG,
+      (err, sim.out[-1]))
+sim, obj, cfg = auto_setup()
+sim.homed = ''
+sim.offset._tool_accel_chip = lambda nr: 'adxl345 T1' if nr == 1 else None
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='all'))
+check("T=ALL: bereitet vor, laesst Tools ohne Sensor aus",
+      sim.scripts[:3] == ["G28", "QUAD_GANTRY_LEVEL", "G28 Z"]
+      and any("T0: ausgelassen" in o for o in sim.out), (err, sim.scripts))
+sim, obj, cfg = auto_setup()
+sim.state = 'printing'
+err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1'))
+check("DOCK_AUTO nicht im Druck", err and not sim.log, err)
 
 # --- DOCK_XY --------------------------------------------------------------
 SCAN = (-.4, -.2, 0., .2, .4)

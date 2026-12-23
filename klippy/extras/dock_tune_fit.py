@@ -58,6 +58,64 @@ def deepen_path(path, depth):
             else p for p in path]
 
 
+def set_path_depth(path, depth):
+    """Wie deepen_path(), setzt die tiefste Ebene aber genau auf depth,
+    auch wenn der Pfad damit flacher wird."""
+    heights = [float(p['z']) for p in path if 'z' in p]
+    low = min(heights) if heights else 0.
+    if low >= 0.:
+        return path
+    return [dict(p, z=-depth) if 'z' in p and float(p['z']) == low
+            else p for p in path]
+
+
+def path_depth(path):
+    heights = [float(p['z']) for p in path if 'z' in p]
+    return max(0., -min(heights)) if heights else 0.
+
+
+def update_section(text, section, values, note=None):
+    """Optionen eines Abschnitts einer Klipper-Config ersetzen.
+
+    values: {Option: Text}. Fehlende Optionen kommen hinter die letzte
+    ersetzte oder ans Ende des Abschnitts. note: Kommentarzeile vor der
+    ersten geaenderten Option, eine fruehere mit gleichem Anfang (bis zum
+    ersten Doppelpunkt) wird ersetzt. ValueError, wenn es den Abschnitt
+    nicht genau einmal gibt."""
+    lines = text.split('\n')
+    heads = [i for i, line in enumerate(lines)
+             if line.strip() == '[%s]' % section]
+    if len(heads) != 1:
+        raise ValueError("[%s] found %d times" % (section, len(heads)))
+    start = heads[0] + 1
+    end = next((i for i in range(start, len(lines))
+                if lines[i].startswith('[')), len(lines))
+    body = lines[start:end]
+    mark = note.split(':')[0] + ':' if note else None
+    body = [line for line in body if not (mark and line.startswith(mark))]
+    todo = dict(values)
+    out, first, last = [], None, None
+    for line in body:
+        name = line.split(':')[0].split('=')[0].strip()
+        if (name in todo and line[:1] not in ('#', ';', ' ', '\t')
+                and (':' in line or '=' in line)):
+            line = "%s: %s" % (name, todo.pop(name))
+            first = len(out) if first is None else first
+            last = len(out)
+        out.append(line)
+    if todo:
+        if last is None:
+            last = len(out) - 1
+            while last >= 0 and not out[last].strip():
+                last -= 1
+        new = ["%s: %s" % item for item in todo.items()]
+        out[last + 1:last + 1] = new
+        first = last + 1 if first is None else first
+    if note:
+        out.insert(first, note)
+    return '\n'.join(lines[:start] + out + lines[end:])
+
+
 def propose_height(park_z, triggers, contacts, start_z, seated, margin,
                    clearance, max_spread=0.2, reference_gap=0.):
     """Parkhoehe und Einfahrtiefe aus den Messhueben.
@@ -84,14 +142,14 @@ def propose_height(park_z, triggers, contacts, start_z, seated, margin,
             spread(contacts), max_spread)
     elif contact >= trigger:
         problem = "contact above the switch height"
+    elif min(contacts) - start_z < 1.:
+        # Die Pins koennten schon beim Losfahren angelegen haben
+        problem = ("contact right at the start of the lift - repeat with a "
+                   "larger DEPTH")
     if problem and not reference_gap:
         raise ValueError(problem)
     if problem:
         contact = trigger - reference_gap
-    elif min(contacts) - start_z < 1.:
-        # Die Pins koennten schon beim Losfahren angelegen haben
-        raise ValueError("contact right at the start of the lift - repeat "
-                         "with a larger DEPTH")
     new_park = trigger + margin
     return {
         'park_z': round(park_z + new_park, 2),

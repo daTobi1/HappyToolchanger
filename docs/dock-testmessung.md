@@ -9,6 +9,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
+| `DOCK_AUTO T=<n>` oder `T=ALL` `[SAVE=1]` | Alles in einem, ohne Hilfe von außen: misst das Tool, bestimmt Parkhöhe, Y und Einfahrtiefe, prüft sie und schreibt sie in die Config-Datei des Tools. |
 | `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL`, `G28 Z`. Vor jeder Messreihe statt der einzelnen Befehle. |
 | `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
@@ -38,6 +39,7 @@ für das gemessene Tool, ein anderes montiertes behält seinen eigenen Weg.
    travel_speed: 100.0 # mm/s für die Anfahrt
    repeats: 3
    max_offset: 0.5     # mm, Grenze für X und Y bei DOCK_MEASURE
+   auto_skip:          # Tools, die DOCK_AUTO T=ALL auslässt, z. B. 3
    home_height: 100    # mm, höher wird X/Y nicht gehomt, 0 = egal
    seat_margin: 1.6    # mm, so weit hebt der Schlitten nach dem Schalten weiter
    entry_clearance: 1.8 # mm Luft zwischen Pins und Schlitten beim Einfahren
@@ -69,6 +71,42 @@ für das gemessene Tool, ein anderes montiertes behält seinen eigenen Weg.
 Die Rohdaten liegen als `dock_measure_T<n>_<Zeit>.jsonl` in
 `~/printer_data/logs`. Grenzwerte für gut und schlecht gibt es noch nicht, die
 sollen aus diesen Läufen kommen.
+
+## Wie DOCK_AUTO arbeitet
+
+`DOCK_AUTO T=ALL` in die Konsole von Mainsail eingeben, bei leerem Bett und
+kalten Düsen. Beim ersten Lauf an einem Tool am Not-Aus bleiben. Je Tool dauert es
+etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
+
+1. Ist der Drucker nicht gehomt oder das Portal nicht gelevelt, läuft zuerst
+   `DOCK_PREPARE`.
+2. Messung mit den bisherigen Werten: Schaltpunkt des Tap-Sensors, erste
+   Berührung, Stoß am Ende der Einfahrt.
+3. Neue Parkhöhe = Schaltpunkt + `seat_margin`. Weicht sie weniger als
+   `auto_tolerance` (0,15 mm) ab und stößt nichts an, bleibt alles, wie es ist.
+4. Stößt der Schlitten am Ende der Einfahrt an, hält er `auto_y_step` (0,3 mm)
+   früher an, höchstens `auto_y_max` (0,6 mm).
+5. Mit dem neuen Y fährt er auf der neuen Tiefe ein und zieht das Tool von der
+   alten Höhe schrittweise bis zur neuen aus dem Dock. Bleibt es hängen, wird
+   nichts geändert.
+6. Mit allen neuen Werten: noch eine Messung (Einfahren ruhig, Tool sitzt, Tap-
+   Sensor schaltet `seat_margin` unter der Parkhöhe), dann ein echter Wechsel
+   auf das Tool und zurück.
+7. Erst danach schreibt der Befehl `params_park_y`, `params_park_z` und beide
+   Pfade in die Datei mit dem Abschnitt des Tools. Die alte Datei liegt in
+   `backups/dock_tune-<Zeit>/` im Config-Ordner. Ein Neustart ist nicht nötig.
+
+Klappt ein Schritt nicht, gelten für dieses Tool wieder die alten Werte, und bei
+`T=ALL` geht es mit dem nächsten weiter. Bei einem echten Fehler (Tool hängt am
+Schlitten, Sensor meldet etwas Unerwartetes) bricht der ganze Lauf ab. `SAVE=0`
+testet nur, die Werte gelten dann bis zum Neustart.
+
+`T=ALL` lässt Tools ohne Beschleunigungssensor aus, dazu alle aus `auto_skip` in
+`[dock_tune]`, zum Beispiel `auto_skip: 3` für ein Tool mit defektem Sensor. X
+stellt der Befehl nicht ein: die Messungen an T0 zeigten dort keine klare Mitte.
+
+Die Werte stehen danach nur auf dem Drucker. Ins Repo kommen sie mit dem nächsten
+Abgleich.
 
 ## Wie DOCK_HEIGHT rechnet
 

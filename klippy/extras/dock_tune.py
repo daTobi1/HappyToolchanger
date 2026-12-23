@@ -15,6 +15,8 @@
 #                 wieder hinein. Kehrt um, sobald es anstoesst.
 # DOCK_XY         hebt das gedockte Tool leicht versetzt an und sucht die
 #                 Mitte, an der die Pins das Tool am spaetesten beruehren.
+# DOCK_AUTO       misst ein Tool oder alle, prueft neue Werte und schreibt
+#                 sie in die Config des Tools. Laeuft ganz auf dem Drucker.
 # DOCK_PREPARE    absenken, homen, Portal leveln, Z homen: danach kann eine
 #                 Messung starten.
 #
@@ -42,6 +44,19 @@ class DockTune:
         # Hoeher wird X/Y nicht gehomt: weit oben schleifen beim Homen am
         # 350er die PTFE-Schlaeuche aneinander. 0 = Hoehe egal
         self.home_height = config.getfloat('home_height', 100., minval=0.)
+        # DOCK_AUTO: kleinere Hoehenaenderungen bleiben, wie sie sind
+        self.auto_tolerance = config.getfloat('auto_tolerance', 0.15,
+                                              minval=0.05)
+        # Stoesst der Schlitten am Ende der Einfahrt an, haelt er um so
+        # viel frueher an, hoechstens auto_y_max
+        self.auto_y_step = config.getfloat('auto_y_step', 0.3, above=0.)
+        self.auto_y_max = config.getfloat('auto_y_max', 0.6, minval=0.)
+        self.auto_max_change = config.getfloat('auto_max_change', 5.,
+                                               above=0.)
+        # Tools, die DOCK_AUTO T=ALL auslaesst, z.B. "3"
+        self.auto_skip = [int(n) for n in str(
+            config.get('auto_skip', '') or '').replace(',', ' ').split()]
+        self._entry = None
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
         self.dock_speed = config.getfloat('dock_speed', 10., above=0.,
@@ -88,6 +103,8 @@ class DockTune:
             desc=self.cmd_DOCK_RELEASE_help)
         self.gcode.register_command(
             'DOCK_XY', self.cmd_DOCK_XY, desc=self.cmd_DOCK_XY_help)
+        self.gcode.register_command(
+            'DOCK_AUTO', self.cmd_DOCK_AUTO, desc=self.cmd_DOCK_AUTO_help)
         self.gcode.register_command(
             'DOCK_PREPARE', self.cmd_DOCK_PREPARE,
             desc=self.cmd_DOCK_PREPARE_help)
@@ -161,6 +178,9 @@ class DockTune:
         "QUAD_GANTRY_LEVEL and G28 Z. The bed must be empty")
 
     def cmd_DOCK_PREPARE(self, gcmd):
+        self._prepare(gcmd)
+
+    def _prepare(self, gcmd):
         self._check_idle(gcmd)
         homed = self.printer.lookup_object('toolhead').get_status(
             self._now())['homed_axes']
@@ -477,6 +497,232 @@ class DockTune:
         self._write_line(path, {'triggers': triggers})
         self._report(gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts, path)
         return geo, triggers, lifts
+
+    # --- Alles in einem -------------------------------------------------
+
+    cmd_DOCK_AUTO_help = (
+        "Measure a docked tool, test new dock values and save them to the "
+        "tool's config file. T=<n> or T=ALL [SAVE=1]. The bed must be empty")
+
+    AUTO_KEYS = ('params_park_y', 'params_park_z', 'params_dropoff_path',
+                 'params_pickup_path')
+
+    def cmd_DOCK_AUTO(self, gcmd):
+        which = gcmd.get('T').strip().upper()
+        save = gcmd.get_int('SAVE', 1, minval=0, maxval=1)
+        tc = self.printer.lookup_object('toolchanger')
+        offset = self.printer.lookup_object('offset')
+        lines = []
+        if which == 'ALL':
+            numbers = []
+            for nr in sorted(tc.tools):
+                if nr in self.auto_skip:
+                    lines.append("T%d: ausgelassen (auto_skip)" % nr)
+                elif offset._tool_accel_chip(nr) is None:
+                    lines.append("T%d: ausgelassen, kein "
+                                 "Beschleunigungssensor" % nr)
+                else:
+                    numbers.append(nr)
+        else:
+            try:
+                numbers = [int(which.lstrip('T'))]
+            except ValueError:
+                raise gcmd.error("T must be a tool number or ALL")
+        self._check_idle(gcmd)
+        status = self.printer.lookup_object('toolhead').get_status(
+            self._now())
+        qgl = self.printer.lookup_object('quad_gantry_level', None)
+        if (any(a not in status['homed_axes'] for a in 'xyz') or (
+                qgl is not None
+                and not qgl.get_status(self._now())['applied'])):
+            self._prepare(gcmd)
+        for nr in numbers:
+            gcmd.respond_info("=== DOCK_AUTO T%d ===" % nr)
+            text = self._auto_tool(gcmd, nr, save)
+            lines.append("T%d: %s" % (nr, text))
+            gcmd.respond_info(lines[-1])
+        gcmd.respond_info("=== DOCK_AUTO fertig ===\n" + '\n'.join(lines))
+
+    def _auto_tool(self, gcmd, nr, save):
+        """Rueckgabe: Ergebnis in einem Satz. Ohne Erfolg gelten danach
+        wieder die alten Werte."""
+        tc = self.printer.lookup_object('toolchanger')
+        tool = tc.tools.get(nr)
+        if tool is None:
+            raise gcmd.error("T%d is not configured" % nr)
+        old = {k: tool.params[k] for k in self.AUTO_KEYS if k in tool.params}
+        if len(old) != len(self.AUTO_KEYS):
+            raise gcmd.error("T%d lacks one of %s" % (
+                nr, ', '.join(self.AUTO_KEYS)))
+        done = False
+        try:
+            new, text = self._auto_find(gcmd, nr, tool, old)
+            if new is None:
+                return text
+            if new == old:
+                done = True
+                return text
+            self._auto_verify(gcmd, nr, tool, tc)
+            done = True
+        except _AutoFailed as e:
+            return "nichts geaendert, %s" % e
+        finally:
+            if not done:
+                tool.params.update(old)
+        if not save:
+            return text + ". Nicht gespeichert (SAVE=0), gilt bis zum Neustart"
+        try:
+            path = self._auto_save(tool, new)
+        except (OSError, ValueError) as e:
+            return text + (". NICHT gespeichert (%s). Die Werte gelten bis "
+                           "zum Neustart, bitte von Hand eintragen" % e)
+        return text + ". Gespeichert in %s" % path
+
+    def _auto_find(self, gcmd, nr, tool, old):
+        """Messen, neue Werte bestimmen und pruefen, ob das Tool damit frei
+        kommt. Setzt die neuen Werte zur Laufzeit.
+        Rueckgabe (Werte oder None, Text)."""
+        geo, triggers, lifts = self._measure(
+            gcmd, nr, self.repeats, 0., 0., 0.)
+        entry = self.results[str(nr)]['entry']
+        park_y, park_z = geo['park'][1], geo['park'][2]
+        old_depth = fit.path_depth(old['params_pickup_path'])
+        try:
+            prop = fit.propose_height(
+                park_z, triggers, [lift['contact_z'] for lift in lifts],
+                geo['approach'][-1][2], [lift['seated'] for lift in lifts],
+                self.seat_margin, self.entry_clearance,
+                reference_gap=self.contact_gap)
+        except ValueError as e:
+            raise _AutoFailed("kein Hoehenvorschlag (%s)" % e)
+        change = prop['park_change']
+        if abs(change) > self.auto_max_change:
+            raise _AutoFailed("die Hoehe muesste sich um %+.2f mm aendern, "
+                              "das ist mehr als auto_max_change" % change)
+        new_z, depth = prop['park_z'], prop['depth']
+        if abs(change) < self.auto_tolerance:
+            new_z, depth, change = park_z, old_depth, 0.
+        knock = entry['end_knock']
+        if not change and not knock:
+            if entry['contact_y'] is not None:
+                raise _AutoFailed(
+                    "die Hoehe passt, der Schlitten beruehrt beim Einfahren "
+                    "aber etwas (%.1f mm vor dem Dock)" % entry['contact_y'])
+            return old, "passt schon, nichts geaendert"
+        # Vom Dock weg zeigt der Einfahrweg
+        away = 1. if geo['approach'][0][1] >= 0. else -1.
+        shift = self.auto_y_step if knock else 0.
+        # So tief unter der bisherigen Parkhoehe liegt der neue Einfahrweg
+        rel_depth = park_z - new_z + depth
+        while True:
+            tool.params['params_park_y'] = park_y + away * shift
+            state = {}
+
+            def work(geo, chip, path):
+                found = self._entry
+                if found['contact_y'] is not None or found['end_knock']:
+                    state['knock'] = True
+                elif change < 0.:
+                    state['release'] = self._release_test(
+                        gcmd, nr, geo, chip, new_z, 1., 0., path)
+            self._with_docked_tool(gcmd, nr, 0., 0., rel_depth, False, work)
+            if not state.get('knock'):
+                break
+            shift += self.auto_y_step
+            if shift > self.auto_y_max + 1e-6:
+                raise _AutoFailed(
+                    "der Schlitten stoesst beim Einfahren auch %.1f mm "
+                    "frueher noch an" % (shift - self.auto_y_step))
+        release = state.get('release')
+        if release and release['lowest_free'] > new_z + 1e-6:
+            raise _AutoFailed("das Tool kommt auf %.2f mm nicht frei aus dem "
+                              "Dock (frei bis %.2f mm)"
+                              % (new_z, release['lowest_free']))
+        new = {
+            'params_park_y': round(park_y + away * shift, 3),
+            'params_park_z': new_z,
+            'params_dropoff_path': fit.set_path_depth(
+                old['params_dropoff_path'], depth),
+            'params_pickup_path': fit.set_path_depth(
+                old['params_pickup_path'], depth),
+        }
+        tool.params.update(new)
+        return new, ("Parkhoehe %.2f -> %.2f, Y %.2f -> %.2f, Einfahrtiefe "
+                     "%.1f -> %.1f mm" % (
+                         park_z, new_z, park_y, new['params_park_y'],
+                         old_depth, depth))
+
+    def _auto_verify(self, gcmd, nr, tool, tc):
+        """Mit den neuen Werten: messen, dann ein echter Wechsel."""
+        _geo, triggers, lifts = self._measure(
+            gcmd, nr, self.repeats, 0., 0., 0.)
+        entry = self.results[str(nr)]['entry']
+        if entry['contact_y'] is not None or entry['end_knock']:
+            raise _AutoFailed("mit den neuen Werten stoesst der Schlitten "
+                              "beim Einfahren an")
+        trigger = fit.median(triggers)
+        if not all(lift['seated'] for lift in lifts) or trigger is None:
+            raise _AutoFailed("mit den neuen Werten sitzt das Tool nicht "
+                              "bei jedem Hub")
+        if abs(trigger + self.seat_margin) > 0.4:
+            raise _AutoFailed(
+                "der Tap-Sensor schaltet mit den neuen Werten %.2f mm unter "
+                "der Parkhoehe statt %.1f mm" % (-trigger, self.seat_margin))
+        mounted = tc.active_tool
+        if mounted is not tool:
+            # _measure hat das Tool nur angehoben, noch nicht gewechselt
+            tc.select_tool(gcmd, tool, '')
+            found = self._open_tools()
+            if found != [nr]:
+                raise gcmd.error("After picking up T%d the tap sensors see "
+                                 "%s - stopped" % (nr, found or 'none'))
+            tc.select_tool(gcmd, mounted, '')
+            found = self._open_tools()
+            if found != [mounted.tool_number]:
+                raise gcmd.error("After dropping T%d the tap sensors see %s "
+                                 "- stopped" % (nr, found or 'none'))
+
+    def _auto_save(self, tool, new):
+        """Schreibt die Werte in die Datei mit dem Abschnitt des Tools.
+        Die alte Datei kommt nach backups/dock_tune-<Zeit>/."""
+        start = self.printer.get_start_args().get('config_file', '')
+        root = os.path.dirname(os.path.abspath(os.path.expanduser(start)))
+        head = '[%s]' % tool.name
+        hits = []
+        for folder, dirs, names in os.walk(root):
+            dirs[:] = [d for d in dirs if 'backup' not in d.lower()
+                       and not d.startswith('.')]
+            for name in names:
+                if not name.endswith('.cfg'):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path) as f:
+                    text = f.read()
+                if any(line.strip() == head for line in text.split('\n')):
+                    hits.append((path, text))
+        if len(hits) != 1:
+            raise ValueError("%s found in %d config files" % (
+                head, len(hits)))
+        path, text = hits[0]
+        values = {
+            'params_park_y': "%.2f" % new['params_park_y'],
+            'params_park_z': "%.3f" % new['params_park_z'],
+            'params_dropoff_path': repr(new['params_dropoff_path']),
+            'params_pickup_path': repr(new['params_pickup_path']),
+        }
+        changed = fit.update_section(
+            text, tool.name, values,
+            "# DOCK_AUTO: Hoehe, Y und Einfahrtiefe gemessen am %s"
+            % time.strftime("%Y-%m-%d %H:%M"))
+        backup = os.path.join(root, 'backups',
+                              'dock_tune-' + time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(backup, exist_ok=True)
+        with open(os.path.join(backup, os.path.basename(path)), 'w') as f:
+            f.write(text)
+        with open(path + '.tmp', 'w') as f:
+            f.write(changed)
+        os.replace(path + '.tmp', path)
+        return path
 
     cmd_DOCK_RELEASE_help = (
         "Check that a docked tool still comes free with a lower park height. "
@@ -824,6 +1070,7 @@ class DockTune:
             in_dock = True
             entry, times, samples = self._enter(geo, dx, dy, chip)
             self._write_samples(path, 'entry', entry, times, samples)
+            self._entry = entry
             if free_entry and entry['contact_y'] is not None:
                 raise self.printer.command_error(
                     "Contact while moving in %.1f mm below the park height - "
@@ -912,6 +1159,11 @@ class DockTune:
                 "Wechsel die Dockhoehe um %+.3f mm, hier nicht." % shift)
         lines.append("Rohdaten: %s. Keine Position geaendert." % path)
         gcmd.respond_info('\n'.join(lines))
+
+
+class _AutoFailed(Exception):
+    """DOCK_AUTO: dieses Tool bekommt keine neuen Werte, der Lauf geht
+    aber weiter."""
 
 
 def load_config(config):

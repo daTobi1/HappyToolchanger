@@ -222,6 +222,9 @@ def main():
         ok("homing:homing_move_end" in src,
            "homing_move sendet kein homing:homing_move_end mehr",
            "POSITION_CHECK zaehlt darueber, ob wirklich gehomt wurde")
+    import klippy as klippy_main
+    has_attrs(getattr(klippy_main, "Printer", None), ["get_start_args"],
+              "klippy.Printer (DOCK_AUTO findet darueber den Config-Ordner)")
     import stepper as stepper_mod
     has_attrs(getattr(stepper_mod, "MCU_stepper", None),
               ["get_name", "mcu_to_commanded_position"],
