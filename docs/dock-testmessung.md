@@ -147,3 +147,22 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
 - Der Befehl gab noch keinen Vorschlag aus: Mit der Schwelle 0,2 g streute der
   erste Kontakt um 0,25 mm. Mit 0,08 g liegen alle fünf Hübe des Tages zwischen
   9,71 und 9,78 mm. Die Schwelle ist seitdem 0,08 g.
+
+## Herausziehen am 350er mit T0 (23.12.2026, `DOCK_RELEASE`)
+
+| Parkhöhe | Ergebnis | Stoß bis | Neigung anders bis |
+|---|---|---|---|
+| 352,00 (bisher) | Vergleich | 0,33 g | 0,00 Grad |
+| 351,00 | frei | 0,37 g | 0,06 Grad |
+| 350,00 | frei | 0,33 g | 0,07 Grad |
+| 349,00 | frei | 0,39 g | 0,06 Grad |
+| 348,34 | frei | 0,21 g | 0,07 Grad |
+
+- Die Stöße über 0,22 g liegen immer in den ersten Hundertstelsekunden des
+  ersten Schritts, vermutlich Nachschwingen vom Heben. Nach 30 Sekunden Warten
+  auf 348,34 mm fehlten sie.
+- Alle Läufe waren nur mit dem Eddy gehomt. Nach dem Tap lag der Kopf an diesem
+  Tag 0,4 bis 0,5 mm tiefer. Als Parkhöhe ist deshalb 349,0 mm vorgesehen statt
+  der gerechneten 348,34.
+- Noch offen: ein normaler Wechsel in voller Geschwindigkeit, der Weg nach den
+  ersten 9,5 mm und die anderen Tools.
