@@ -47,6 +47,10 @@ class TempCompCoefficients:
 COIL_LAG = 900.0
 BED_LAG = 120.0
 
+# Readings are corrected to a cold printer, the state in which the
+# frequency-to-height map is normally recorded.
+REFERENCE_TEMP = 25.0
+
 
 class LaggedTemperature:
     """First order low-pass of a temperature, fed at irregular times."""

@@ -45,7 +45,7 @@ from .bed_mesh_helper import BedMeshScanHelper, bed_mesh_ProbeManager_start_prob
 from .alpha_beta_filter import AlphaBetaFilter
 from .axis_twist import AxisTwist, AxisTwistModel, compute_axis_twist, reachable_range
 from .temperature_compensation import (
-    BED_LAG, COIL_LAG, LaggedTemperature, TemperatureCompensationModel, TempCompCoefficients,
+    BED_LAG, COIL_LAG, REFERENCE_TEMP, LaggedTemperature, TemperatureCompensationModel, TempCompCoefficients,
     fit_bed_temperature_model, fit_temperature_model, load_temp_comp_from_config,
     save_temp_comp_to_config,
 )
@@ -3035,10 +3035,9 @@ class ProbeEddy:
         # Fit model
         self._log_msg("Fitting temperature compensation model...")
         ref_freq = fmap.get_reference_frequency()
-        # No correction at the end of the heat-up, which is closest to printing
         if self._temp_comp_sensor is not None and cooldown:
             samples = {h: [(s[0], s[3], s[4]) for s in data_per_height[h] + cooling[h]] for h in heights}
-            ref_temp, ref_bed = data_per_height[heights[0]][-1][3:5]
+            ref_temp = ref_bed = REFERENCE_TEMP
             coeff = fit_bed_temperature_model(
                 samples, ref_freq, ref_temp, ref_bed,
                 self._coil_lagged.time_constant, self._bed_lagged.time_constant,
