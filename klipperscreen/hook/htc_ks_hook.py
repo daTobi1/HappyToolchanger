@@ -5,7 +5,7 @@ Panels koennen dort nichts ergaenzen. Eine Aenderung an der Datei selbst wuerde
 das git-Checkout verschmutzen und beim naechsten Update verloren gehen.
 Deshalb liegt in der KlipperScreen-venv eine htc_klipperscreen.pth (legt
 install.sh an), die dieses Modul beim Python-Start importiert. Es haengt sich
-an den Import zweier KlipperScreen-Module und ergaenzt deren Klassen.
+an den Import einiger KlipperScreen-Module und ergaenzt deren Klassen.
 
 Jeder Fehler hier wird nur geloggt: KlipperScreen muss immer starten, notfalls
 ohne die Filament-Zeile.
@@ -141,10 +141,63 @@ def patch_main_menu(module):
     cls.process_update = new_process_update
 
 
+# --- Meldungsfenster nach dem Schliessen wegraeumen ---
+
+# KlipperScreen blendet ein Meldungsfenster nur aus. Das unsichtbare Fenster
+# laesst GTK danach die ganze Seite samt Temperaturkurve pausenlos neu
+# zeichnen: rund 90 % eines Kerns je Instanz, bis zum naechsten Neustart von
+# KlipperScreen (gemessen am 350er, 2026-12-23). Hier wird es entfernt, sobald
+# es ausgeblendet ist.
+_POPUP_FADE_S = 1
+
+
+def _destroy_popup(popup):
+    popup.destroy()
+    return False
+
+
+@_safe
+def _destroy_later(popup):
+    from gi.repository import GLib
+    GLib.timeout_add_seconds(_POPUP_FADE_S, _destroy_popup, popup)
+
+
+def patch_screen_class(cls):
+    if getattr(cls, "htc_popup_patched", False):
+        return
+    original = cls.close_popup_message
+
+    @functools.wraps(original)
+    def close_popup_message(self, *args, **kwargs):
+        popup = self.popup_message
+        result = original(self, *args, **kwargs)
+        if popup is not None:
+            _destroy_later(popup)
+        return result
+
+    cls.close_popup_message = close_popup_message
+    cls.htc_popup_patched = True
+
+
+def patch_screen_panel(module):
+    # screen.py laeuft als __main__ und kommt nie durch den Import-Hook. Jedes
+    # Panel bekommt den Bildschirm uebergeben, das erste schon beim Start.
+    cls = module.ScreenPanel
+    original = cls.__init__
+
+    @functools.wraps(original)
+    def new_init(self, screen, *args, **kwargs):
+        _safe(patch_screen_class)(type(screen))
+        original(self, screen, *args, **kwargs)
+
+    cls.__init__ = new_init
+
+
 # --- Import-Hook ---
 
 PATCHES = {
     "ks_includes.KlippyWebsocket": patch_websocket,
+    "ks_includes.screen_panel": patch_screen_panel,
     "panels.main_menu": patch_main_menu,
 }
 

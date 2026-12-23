@@ -35,6 +35,11 @@ with tempfile.TemporaryDirectory() as tmp:
             def object_subscription(self, updates):
                 return updates
         """)
+    write(tmp, "ks_includes/screen_panel.py", """
+        class ScreenPanel:
+            def __init__(self, screen, title, **kwargs):
+                self.title = title
+        """)
     write(tmp, "panels/__init__.py", "")
     write(tmp, "panels/main_menu.py", """
         class Panel:
@@ -70,5 +75,32 @@ with tempfile.TemporaryDirectory() as tmp:
 
     marks = [hook.tool_markup(3, s) for s in (1, 0, -1)]
     check(len(set(marks)) == 3 and all("T3" in m for m in marks), "drei Zustaende")
+
+    # Meldungsfenster: nach dem Schliessen genau einmal wegraeumen
+    from ks_includes.screen_panel import ScreenPanel
+
+    class Screen:
+        popup_message = None
+        def close_popup_message(self, widget=None):
+            self.popup_message = None
+            return False
+
+    class Popup:
+        destroyed = 0
+        def destroy(self):
+            self.destroyed += 1
+
+    screen, popup, waiting = Screen(), Popup(), []
+    check(ScreenPanel(screen, "a").title == "a", "Panel-Aufbau laeuft")
+    ScreenPanel(screen, "b")
+    hook._destroy_later = waiting.append
+    screen.popup_message = popup
+    check(screen.close_popup_message(None) is False, "Rueckgabe bleibt")
+    check(screen.popup_message is None and waiting == [popup],
+          "Fenster einmal zum Wegraeumen vorgemerkt")
+    screen.close_popup_message()
+    check(waiting == [popup], "ohne Fenster nichts zu tun")
+    check(hook._destroy_popup(popup) is False and popup.destroyed == 1,
+          "Fenster entfernt, Zeitgeber endet")
 
 print("OK, %d Pruefungen" % checks)
