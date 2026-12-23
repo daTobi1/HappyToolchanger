@@ -416,3 +416,6 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   Kandidat ist deshalb `params_park_x: 229.1`, Wechsel damit stehen noch aus.
   Den Vorschlag für Y (−18,33) nicht übernehmen: die erste Berührung streut an
   derselben Stelle um bis zu 6 mm.
+- T3 am 250er steht seit dem 23.12.2026 auf `params_park_x: 229.1` (vorher 229.5).
+  Langsam herausgezogen bis 0,21 g, danach 1 langsamer und 3 normale Wechsel ohne
+  Fehler, Versatz X 0,000 und Y −0,006 mm. Y unverändert.
