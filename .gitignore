@@ -42,3 +42,9 @@ Thumbs.db
 
 # Alte Drucker-Configs: nur lokal, Repo ist oeffentlich
 docs/backups/
+
+# CAD: grosse Exporte (Fusion, komplette Drucker) nur lokal, Drucker klonen dieses Repo.
+# Eigene neue Teile liegen in cad/neu/
+/cad/*
+!/cad/neu/
+/cad/neu/Voron*_StealthChanger.*
