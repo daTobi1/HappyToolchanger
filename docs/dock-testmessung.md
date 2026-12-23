@@ -88,8 +88,9 @@ etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
    Berührung, Stoß am Ende der Einfahrt.
 3. Neue Parkhöhe = Schaltpunkt + `seat_margin`. Weicht sie weniger als
    `auto_tolerance` (0,15 mm) ab und stößt nichts an, bleibt alles, wie es ist.
-4. Stößt der Schlitten am Ende der Einfahrt an, hält er `auto_y_step` (0,3 mm)
-   früher an, höchstens `auto_y_max` (0,6 mm).
+4. Stößt der Schlitten am Ende der Einfahrt an, hält er `auto_y_step` (0,15 mm)
+   früher an, höchstens `auto_y_max` (0,6 mm). Wird dadurch das Anheben deutlich
+   rauer als vorher, bleibt Y beim alten Wert.
 5. Mit dem neuen Y fährt er auf der neuen Tiefe ein und zieht das Tool von der
    alten Höhe schrittweise bis zur neuen aus dem Dock. Bleibt es hängen, wird
    nichts geändert.
@@ -348,3 +349,9 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   klare Ebene, nichts geändert. T4 schlug beim Abtasten 0,2 mm neben seinem X-Wert
   (bei 278,2) mit etwa 10 g an, auf 278,0 war es ruhig. Positionsprüfungen im
   ganzen Lauf höchstens 0,025 mm.
+- Probelauf in einem Zug (`T=ALL X=0 SAVE=0`): 412 s statt 26 Minuten, vier
+  Positionsprüfungen, höchstens 0,022 mm. T1 und T2 stießen diesmal am Ende der
+  Einfahrt an (0,110 g und 0,195 g, im Lauf davor 0,041 g und 0,053 g): beide
+  liegen in Y an der Kante. T2 mit 0,3 mm früherem Halt: Einfahrt ruhig, aber
+  erster Kontakt beim Anheben 4,9 mm tiefer und rund 30-fache Energie. Deshalb
+  kleinerer Schritt (0,15 mm) und Vergleich des Anhebens vorher und nachher.
