@@ -408,3 +408,11 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
 
   T3 schnappt beim Anheben mit rund 4 g ein, auf dem alten Weg genauso. Offen.
   `DOCK_AUTO` mit `SAVE=1` ist am 250er noch nicht gefahren.
+- `DOCK_XY T=3` am 250er (23.12.2026, 36 Hübe, nichts gespeichert). X gegen den
+  jetzigen Platz (229,5): bei 0 und +0,2 mm Stoß 2,4 bis 3,5 g, bei +0,4 mm sitzt
+  das Tool nicht, von −0,2 bis −0,8 mm überall höchstens 0,56 g und richtig gesessen.
+  Einen Vorschlag für X gab es nicht (keine linke Flanke bis −0,8 mm). Gegenprobe mit
+  `DOCK_MEASURE T=3 X=-0.4`: 0,54 bis 0,58 g, 3 von 3 gesessen, Schaltpunkt 2,19 mm.
+  Kandidat ist deshalb `params_park_x: 229.1`, Wechsel damit stehen noch aus.
+  Den Vorschlag für Y (−18,33) nicht übernehmen: die erste Berührung streut an
+  derselben Stelle um bis zu 6 mm.
