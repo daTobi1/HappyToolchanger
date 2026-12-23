@@ -361,3 +361,18 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   ein Rand, etwa 0,5 mm Richtung Dock, zur anderen Seite bis 0,8 mm nichts. Keine
   Mitte, mit 6 mm/s dasselbe Bild. X bestätigt: 5,68 und 5,65. Y wird deshalb
   weiter über den Stoß am Ende der Einfahrt eingestellt.
+
+## 250er
+
+- Eingerichtet am 23.12.2026: Modul, `[dock_tune]` (max_shift 0,1, home_height 50),
+  zweites Homing von Y und X aus der Mitte. X homt dort ohne Endschalter und sprang
+  in 5 von 15 Fällen um einen ganzen Motorschritt (0,2 mm), mit `homing_rebound_y`
+  19,9 statt 20 in 11 Durchgängen nicht mehr.
+- Die Docks sind anders gebaut: Nach dem Sitz fährt der Kopf ohne Anheben gerade
+  nach hinten heraus. `seat_margin` muss dort deshalb größer sein als am 350er
+  (1,6 mm plus 2 mm Anheben vor dem Herausfahren). T0 dockt mit dem Schaltpunkt
+  4,52 mm unter der Parkhöhe sauber, das ist der Ausgangswert für `seat_margin`
+  am 250er. Die erste Berührung liegt dort erst nach dem Schaltpunkt und taugt
+  nicht für die Einfahrtiefe.
+- Erste Messung T0: Einfahrt ruhig (0,05 g auf den letzten 0,3 mm), 3 von 3 sitzen,
+  Stoß höchstens 0,38 g, Rauschen 0,007 g, Position höchstens 0,012 mm.
