@@ -361,3 +361,50 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   ein Rand, etwa 0,5 mm Richtung Dock, zur anderen Seite bis 0,8 mm nichts. Keine
   Mitte, mit 6 mm/s dasselbe Bild. X bestätigt: 5,68 und 5,65. Y wird deshalb
   weiter über den Stoß am Ende der Einfahrt eingestellt.
+
+## 250er
+
+- Eingerichtet am 23.12.2026: Modul, `[dock_tune]` (max_shift 0,1, home_height 50),
+  zweites Homing von Y und X aus der Mitte. X homt dort ohne Endschalter und sprang
+  in 5 von 15 Fällen um einen ganzen Motorschritt (0,2 mm), mit `homing_rebound_y`
+  19,9 statt 20 in 11 Durchgängen nicht mehr.
+- Die Docks sind anders gebaut: Nach dem Sitz fährt der Kopf ohne Anheben gerade
+  nach hinten heraus. `seat_margin` muss dort deshalb größer sein als am 350er
+  (1,6 mm plus 2 mm Anheben vor dem Herausfahren). T0 dockt mit dem Schaltpunkt
+  4,52 mm unter der Parkhöhe sauber, das ist der Ausgangswert für `seat_margin`
+  am 250er. Die erste Berührung liegt dort erst nach dem Schaltpunkt und taugt
+  nicht für die Einfahrtiefe.
+- Erste Messung T0: Einfahrt ruhig (0,05 g auf den letzten 0,3 mm), 3 von 3 sitzen,
+  Stoß höchstens 0,38 g, Rauschen 0,007 g, Position höchstens 0,012 mm.
+- T0 fährt seit dem 23.12.2026 den Weg des 350ers: Parkhöhe 255,5 statt 257,5, im
+  Dock erst 2 mm anheben, dann nach hinten. Einfahrhöhe (247,5) und Herausfahrhöhe
+  (257,5) sind unverändert. Geprüft: langsam (10 mm/s) abgelegt und geholt, in
+  1-mm-Schritten herausgezogen (Stoß höchstens 0,13 g, auch auf den neuen 4 mm
+  zwischen Y +5,5 und +9,5), dann 3 Wechsel mit 100 mm/s. Schaltpunkt 2,52 mm unter
+  der Parkhöhe, alle Hübe sitzen, Position höchstens 0,034 mm (Grenze 0,1).
+  Tiefer als 255,4 ist nicht geprüft. T1 bis T3 fahren noch den alten Weg.
+- Der Sprung in X ist damit nur seltener, nicht weg: Bei 21 Positionsprüfungen am
+  Abend des 23.12.2026 kam er noch zweimal vor (-0,174 und +0,180 mm), einmal davon
+  beim reinen Homen ohne Dockfahrt. Es ist also kein Schrittverlust. Offen.
+- T1: alter Weg sauber (Schaltpunkt 4,29 mm unter der Parkhöhe, 3 von 3 sitzen, Stoß
+  bis 0,96 g). Neuer Weg nur im Speicher geprüft: Schaltpunkt 2,30 mm, 3 von 3
+  sitzen, Herausziehen frei (bis 0,23 g). Die Wechsel auf dem neuen Weg fehlen, der
+  Sprung in X hat den Test vorher beendet. T1 bis T3 fahren weiter den alten Weg.
+- Ursache des X-Sprungs: StallGuard rastet auf Vollschritte ein, und die Sprungstelle
+  wandert (erst bei `homing_rebound_y` 20,0, zwei Stunden später bei 19,9). Behoben
+  mit `[homing_phase]`: nach dem Homen wird X nach der Stellung der Motortreiber
+  berichtigt. 30 von 30 Durchgängen auf demselben Motorschritt, 18 Sprünge berichtigt.
+  Neu einmessen nach Arbeiten an Riemen, Riemenrädern oder Motoren.
+- T1, T2 und T3 fahren seit dem 23.12.2026 auch den Weg des 350ers (Parkhöhe 255,5).
+  Je Tool: alter Weg gemessen, langsam herausgezogen, 1 langsamer und 3 normale
+  Wechsel, danach X höchstens 0,001 und Y höchstens 0,025 mm daneben.
+
+  | Tool | Schaltpunkt alt | neu | Herausziehen bis | Stoß beim Anheben |
+  |---|---|---|---|---|
+  | T0 | 4,52 | 2,52 | 0,13 g | 0,40 g |
+  | T1 | 4,29 | 2,28 | 0,23 g | 1,2 g |
+  | T2 | 4,68 | 2,68 | 0,20 g | 0,54 g |
+  | T3 | 4,18 | 2,20 | 0,60 g (einmal, erster mm) | 4,0 g |
+
+  T3 schnappt beim Anheben mit rund 4 g ein, auf dem alten Weg genauso. Offen.
+  `DOCK_AUTO` mit `SAVE=1` ist am 250er noch nicht gefahren.
