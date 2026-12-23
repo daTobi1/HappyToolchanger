@@ -826,7 +826,7 @@ steps = [o for o in sim.out
          if o.startswith("DOCK_AUTO T1 (Tool 1 von 1)")]
 check("DOCK_AUTO meldet Schritt und Restzeit",
       len(steps) == 4 and "Schritt 1 von 4: messen" in steps[0]
-      and "Noch hoechstens etwa 9 min" in steps[0]
+      and "Noch hoechstens etwa 5 min" in steps[0]
       and "Schritt 4 von 4" in steps[-1], steps)
 check("DOCK_AUTO: Tool nur einmal abgelegt, X/Y dreimal gehomt",
       [e for e in sim.events if e[0] == 'select'][:2]
@@ -965,6 +965,13 @@ sim, obj, tmp = setup()
 sim.best, sim.steep = (-0.3, 0.), 12.
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
 xy = obj.results.get('1', {}).get('xy', {})
+hard_lifts = [json.loads(line)['xy'] for line
+              in open(max(glob.glob(os.path.join(tmp, '*.jsonl'))))
+              if line.startswith('{"xy"')]
+check("Raue Stelle: nach dem ersten harten Schlag kein weiterer Hub dort",
+      [l['offset'] for l in hard_lifts].count([0.2, 0.0]) == 1
+      and [l['offset'] for l in hard_lifts].count([-0.2, 0.0]) == 3,
+      [l['offset'] for l in hard_lifts])
 check("Raue Seite: nicht weiter hinaus",
       err is None and max(p['offset'] for p in xy['x']['points']) == 0.2,
       (err, xy))

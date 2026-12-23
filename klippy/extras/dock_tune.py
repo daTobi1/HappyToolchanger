@@ -517,11 +517,12 @@ class DockTune:
 
     # Schritte je Tool und ihre Dauer in Minuten, bis der Lauf eigene
     # Zeiten gemessen hat
-    AUTO_STEPS = (('measure', "messen", 1.5),
-                  ('check', "neue Werte pruefen, Tool herausziehen", 4.),
-                  ('x', "X abtasten", 5.),
-                  ('verify', "Kontrollmessung", 1.5),
-                  ('change', "echter Wechsel und Positionspruefung", 1.5))
+    # Der erste Lauf ueber fuenf Tools brauchte im alten Ablauf 26 min
+    AUTO_STEPS = (('measure', "messen", 1.),
+                  ('check', "neue Werte pruefen, Tool herausziehen", 2.),
+                  ('x', "X abtasten", 3.),
+                  ('verify', "Kontrollmessung", 1.),
+                  ('change', "echter Wechsel und Positionspruefung", 1.))
 
     def _auto_step(self, gcmd, nr, key):
         """Fortschritt in Konsole und Display: Tool, Schritt, Restzeit.
@@ -982,6 +983,7 @@ class DockTune:
         Sonst: zur spaetesten Beruehrung klettern und um sie herum messen."""
         x, y, _z = geo['park']
         values, points, heights, pushes = {}, [], {}, {}
+        hard = [float('inf')]      # Grenze fuer "zu rau", ab dem 1. Punkt
 
         def lift_at(offset):
             pos = [x + centre[0], y + centre[1]]
@@ -997,7 +999,9 @@ class DockTune:
                 lift['offset'] = [round(pos[0] - x, 3), round(pos[1] - y, 3)]
                 self._write_samples(path, 'xy', lift, times, samples)
                 lifts.append(lift)
-                if not lift['seated']:
+                # Ein harter Schlag reicht: nicht noch zweimal dagegen
+                # (T4 am 350er: 10 g beim ersten Hub 0,2 mm daneben)
+                if not lift['seated'] or lift['peak_g'] > hard[0]:
                     break
             seated = all(lift['seated'] for lift in lifts)
             contacts = [lift['contact_z'] for lift in lifts]
@@ -1020,7 +1024,7 @@ class DockTune:
         if not middle['seated']:
             raise self.printer.command_error(
                 "T%d does not seat at its current position" % tool_nr)
-        limit = max(1., 2. * middle['peak_g'])
+        limit = hard[0] = max(1., 2. * middle['peak_g'])
         heights[0.] = middle['contact_z']
         count = int(reach / step + 1e-6)
         open_sides = [1., -1.] if by_push else []
