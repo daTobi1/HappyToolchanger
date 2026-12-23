@@ -376,3 +376,10 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   nicht für die Einfahrtiefe.
 - Erste Messung T0: Einfahrt ruhig (0,05 g auf den letzten 0,3 mm), 3 von 3 sitzen,
   Stoß höchstens 0,38 g, Rauschen 0,007 g, Position höchstens 0,012 mm.
+- T0 fährt seit dem 23.12.2026 den Weg des 350ers: Parkhöhe 255,5 statt 257,5, im
+  Dock erst 2 mm anheben, dann nach hinten. Einfahrhöhe (247,5) und Herausfahrhöhe
+  (257,5) sind unverändert. Geprüft: langsam (10 mm/s) abgelegt und geholt, in
+  1-mm-Schritten herausgezogen (Stoß höchstens 0,13 g, auch auf den neuen 4 mm
+  zwischen Y +5,5 und +9,5), dann 3 Wechsel mit 100 mm/s. Schaltpunkt 2,52 mm unter
+  der Parkhöhe, alle Hübe sitzen, Position höchstens 0,034 mm (Grenze 0,1).
+  Tiefer als 255,4 ist nicht geprüft. T1 bis T3 fahren noch den alten Weg.
