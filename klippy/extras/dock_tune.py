@@ -433,13 +433,18 @@ class DockTune:
 
         def work(geo, chip, path):
             result.update(self._release_test(gcmd, tool_nr, geo, chip,
-                                             wanted, step, wait))
+                                             wanted, step, wait, path))
             self._write_line(path, {'release': result})
         _geo, _entry, path = self._with_docked_tool(
             gcmd, tool_nr, 0., 0., self.height_depth, True, work)
         old = dict(self.results.get(str(tool_nr), {}), release=result)
         self.results = dict(self.results, **{str(tool_nr): old})
         lines = ["=== DOCK_RELEASE T%d: nichts gespeichert ===" % tool_nr]
+        ref_peak = result['heights'][0]['peak_g']
+        if ref_peak > 0.3:
+            lines.append("Achtung: Schon auf der bisherigen Hoehe Stoesse "
+                         "bis %.2f g. Leichtes Anstossen faellt damit nicht "
+                         "auf." % ref_peak)
         for h in result['heights']:
             lines.append("Parkhoehe %.2f: %s (Stoss bis %.2f g, Neigung bis "
                          "%.2f Grad anders)" % (
@@ -454,7 +459,8 @@ class DockTune:
         lines.append("Rohdaten: %s" % path)
         gcmd.respond_info('\n'.join(lines))
 
-    def _release_test(self, gcmd, tool_nr, geo, chip, wanted, step, wait):
+    def _release_test(self, gcmd, tool_nr, geo, chip, wanted, step, wait,
+                      path):
         """Der Schlitten steht unter dem Tool. Hebt es an und zieht es auf
         immer tieferen Hoehen heraus und wieder hinein."""
         if geo['release'] is None:
@@ -485,8 +491,11 @@ class DockTune:
                 self.printer.lookup_object('toolhead').wait_moves()
                 reactor = self.printer.get_reactor()
                 reactor.pause(reactor.monotonic() + wait)
-            found = self._pull_out(tool_nr, geo, chip, out,
+            steps = []
+            found = self._pull_out(tool_nr, geo, chip, out, steps,
                                    ref_peak, ref_tilts, height == park_z)
+            for way, samples in steps:
+                self._write_samples(path, 'pull', [height, way], {}, samples)
             heights.append(dict(found, park_z=height))
             if height == park_z:
                 ref_peak, ref_tilts = found['peak_g'], found['vectors']
@@ -497,8 +506,8 @@ class DockTune:
         return {'target': target, 'lowest_free': lowest, 'heights': heights,
                 'trigger_z': trigger}
 
-    def _pull_out(self, tool_nr, geo, chip, out, ref_peak, ref_vectors,
-                  is_reference):
+    def _pull_out(self, tool_nr, geo, chip, out, steps, ref_peak,
+                  ref_vectors, is_reference):
         """Auf der aktuellen Hoehe in 1-mm-Schritten heraus und denselben Weg
         zurueck. Bei Beruehrung sofort umkehren."""
         park_y = geo['park'][1]
@@ -509,7 +518,8 @@ class DockTune:
                  'tilt_deg': 0., 'vectors': []}
         try:
             for i, way in enumerate(ways):
-                peak, vector = self._record_step(chip, park_y + way)
+                peak, vector, samples = self._record_step(chip, park_y + way)
+                steps.append((way, samples))
                 found['vectors'].append(vector)
                 found['peak_g'] = max(found['peak_g'], peak)
                 tilt = 0.
@@ -549,7 +559,7 @@ class DockTune:
         if vector is None:
             raise self.printer.command_error(
                 "Not enough accelerometer samples while pulling out")
-        return round(max(fit.highpass(samples)), 3), vector
+        return round(max(fit.highpass(samples)), 3), vector, samples
 
     def _with_docked_tool(self, gcmd, tool_nr, dx, dy, depth, free_entry,
                           work):

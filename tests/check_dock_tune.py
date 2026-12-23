@@ -566,6 +566,9 @@ check("Freies Dock: Zielhoehe 348,34 erreicht",
       and all(h['free'] for h in rel['heights']), (err, rel))
 check("Schrittweise tiefer, zuerst die bisherige Hoehe",
       pulled(sim) == [352., 351., 350., 349., 348.34], pulled(sim))
+files = glob.glob(os.path.join(tmp, '*.jsonl'))
+check("Rohdaten jedes Schritts gespeichert",
+      sum('"pull"' in ln for ln in open(files[0])) == 5 * 20, files)
 check("Absenken nur ueber dem Dockplatz",
       all(abs(m[2][1] - PARK[1][1]) < 1e-6 for m in moves(sim)
           if m[2][2] - m[3][2] > 1e-9 and m[2][1] < 60), moves(sim))
