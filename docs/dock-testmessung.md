@@ -342,3 +342,9 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   0,027 mm. Seitdem homt `homing.cfg` nach dem Zurückfahren auf X 345 Y 325 beide
   Achsen noch einmal: danach höchstens 0,012 mm, `max_shift` steht auf 0,1. Alle
   Y-Werte von davor können um diese 0,1 mm daneben liegen.
+- `DOCK_AUTO T=ALL X=1` mit Speichern, noch im alten Ablauf: 26 Minuten, ohne
+  Fehler. T0: X 6,00 auf 5,65 (der Probelauf davor schlug 5,77 vor, dazwischen lag
+  die Änderung am Homing). T1, T2, T4, T5: Höhe, Y und Tiefe passten, in X keine
+  klare Ebene, nichts geändert. T4 schlug beim Abtasten 0,2 mm neben seinem X-Wert
+  (bei 278,2) mit etwa 10 g an, auf 278,0 war es ruhig. Positionsprüfungen im
+  ganzen Lauf höchstens 0,025 mm.
