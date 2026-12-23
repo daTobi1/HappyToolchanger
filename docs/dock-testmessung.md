@@ -9,7 +9,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
-| `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=2]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
+| `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
@@ -104,14 +104,15 @@ deshalb gehört beim ersten Mal jemand daneben.
 
 ## Wie DOCK_XY sucht
 
-1. Zuerst X, dann Y auf der gefundenen Mitte von X. Je Achse geht es von der
-   bisherigen Position in `STEP` nach außen bis `RANGE` (höchstens 0,8 mm), an
-   jeder Stelle `REPEATS` Hübe. Verschoben wird nur ganz unten.
-2. Gemessen wird die Höhe der ersten Berührung. Mittig gleiten die Pins am
-   weitesten in die Ösen, daneben treffen sie früher auf den Rand.
-3. Eine Seite endet, wenn die Berührung mehr als 0,1 mm früher kommt als an der
-   besten Stelle, wenn der Stoß doppelt so stark wird wie in der Mitte
-   (mindestens 1 g) oder wenn das Tool nicht mehr sitzt.
+1. Zuerst X, dann Y auf der gefundenen Mitte von X. Gemessen wird die Höhe der
+   ersten Berührung: mittig gleiten die Pins am weitesten in die Ösen, daneben
+   treffen sie früher auf den Rand.
+2. Ab der bisherigen Position klettert die Suche in Schritten von `STEP` zur
+   spätesten Berührung und misst um sie herum je zwei Schritte, höchstens
+   `RANGE` (0,8 mm) weit. An jeder Stelle `REPEATS` Hübe, es zählt der Median.
+   Verschoben wird nur ganz unten.
+3. Wird der Stoß doppelt so stark wie am Anfang (mindestens 1 g) oder sitzt das
+   Tool nicht, geht es dort nicht weiter.
 4. Um die beste Stelle wird eine Parabel gerechnet, ihr Scheitel ist der
    Vorschlag. Keinen gibt es, wenn die beste Stelle am Rand liegt, der Versatz
    kaum mehr ändert als eine Wiederholung oder die Kurve nicht passt.
@@ -220,3 +221,9 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   schaltet 4,53 mm unter der Parkhöhe (Streuung 0,010 mm). Ihre ADXL345 rauschen
   mit 0,035 g, der LIS2DW von T0 mit 0,008 g, die erste Berührung ist deshalb bei
   T1 nicht messbar.
+- Zweiter Lauf mit `DOCK_XY` (T0, 30 Hübe, überall gesessen, Stoß bis 0,81 g):
+  Y-Mitte bei −0,34 mm, also −10,64 statt −10,30, passend zum ersten Lauf. X
+  ohne Vorschlag, am besten bei −0,2 mm, ab +0,6 mm streuen die Werte bis
+  0,55 mm. Deshalb sucht `DOCK_XY` jetzt nur noch rund um die beste Stelle.
+- T1 mit Einfahrt auf Z 341: wieder ein Stoß (0,23 g) auf den letzten Zehnteln in
+  Y, bei Z 340 waren es 0,15 g. Die Tiefe ist also eher nicht die Ursache.

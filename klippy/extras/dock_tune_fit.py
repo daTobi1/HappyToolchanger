@@ -213,10 +213,27 @@ def height_steps(start, target, step):
             for i in range(1, count + 1)]
 
 
-def scan_offsets(reach, step):
-    """Versaetze je Richtung, von der Mitte nach aussen."""
-    count = int(reach / step + 1e-6)
-    return [round(i * step, 3) for i in range(1, count + 1)]
+def next_offset(heights, step, reach):
+    """Naechster Versatz der Suche, None = fertig.
+
+    heights: {Versatz: contact_z oder None fuer unbrauchbar}, beginnt bei 0.
+    Klettert zur hoechsten Stelle und misst um sie je zwei Schritte. So
+    bleibt die Suche nah an der Mitte: weit draussen beruehren andere
+    Stellen zuerst, und die Werte streuen dort (T0 am 350er)."""
+    if not heights:
+        return 0.
+    usable = [x for x, h in heights.items() if h is not None]
+    if not usable:
+        return None
+    best = max(usable, key=lambda x: heights[x])
+    for n in (1, 2):
+        for side in (1, -1):
+            offset = round(best + side * n * step, 3)
+            near = heights.get(round(best + side * step, 3), 0.)
+            if (offset not in heights and near is not None
+                    and abs(offset) <= reach + 1e-6):
+                return offset
+    return None
 
 
 def find_centre(points, reach=0.4, min_contrast=3.):
@@ -230,23 +247,24 @@ def find_centre(points, reach=0.4, min_contrast=3.):
     keine Mitte belegen: lieber kein Vorschlag als ein geratener."""
     if len(points) < 4:
         raise ValueError("only %d usable positions" % len(points))
-    best = max(points, key=lambda x: _mean(points[x]))
+    heights = {x: median(v) for x, v in points.items()}
+    best = max(heights, key=heights.get)
     if best in (min(points), max(points)):
         # Die Parabel zoege den Scheitel sonst faelschlich nach innen
         raise ValueError("latest contact at the edge of the scan (%+.2f mm), "
                          "the middle may be further out" % best)
-    points = {x: v for x, v in points.items()
-              if abs(x - best) <= reach + 1e-6}
-    if len(points) < 4:
+    heights = {x: h for x, h in heights.items()
+               if abs(x - best) <= reach + 1e-6}
+    if len(heights) < 4:
         raise ValueError("too few positions around %+.2f mm" % best)
-    means = [_mean(v) for v in points.values()]
-    noise = max(spread(v) for v in points.values())
-    if max(means) - min(means) < min_contrast * noise:
+    # Median: ein einzelner Ausreisser soll nicht den Lauf entwerten
+    noise = median([spread(points[x]) for x in heights])
+    change = max(heights.values()) - min(heights.values())
+    if change < min_contrast * noise:
         raise ValueError("the offset changes the contact height by %.3f mm, "
-                         "repeats alone differ by %.3f mm"
-                         % (max(means) - min(means), noise))
-    xs = [x for x, vals in points.items() for _v in vals]
-    ys = [-v for vals in points.values() for v in vals]
+                         "repeats alone differ by %.3f mm" % (change, noise))
+    xs = list(heights)
+    ys = [-h for h in heights.values()]
     a, b, c = _parabola(xs, ys)
     mean = sum(ys) / len(ys)
     total = sum((y - mean) ** 2 for y in ys)
@@ -265,10 +283,6 @@ def find_centre(points, reach=0.4, min_contrast=3.):
                              min(points) if centre <= min(points)
                              else max(points)))
     return centre, quality
-
-
-def _mean(values):
-    return sum(values) / len(values)
 
 
 def _parabola(xs, ys):

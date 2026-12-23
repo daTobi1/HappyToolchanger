@@ -664,6 +664,32 @@ for name, pts in (
         check("Keine Mitte: " + name, False)
     except ValueError:
         check("Keine Mitte: " + name, True)
+# Zweiter Lauf mit T0 am 350er, 23.12.2026: Einzelwerte in Y
+T0_Y = {-.6: [-6.627, -6.618], -.4: [-6.518, -6.487], -.2: [-6.591, -6.553],
+        0.: [-6.695, -6.676], .2: [-6.757, -6.761], .4: [-6.356, -6.813],
+        .6: [-6.381, -6.861], .8: [-6.976, -6.981]}
+centre, _q = fit.find_centre(T0_Y)
+check("Y von T0 aus dem zweiten Lauf", -0.42 < centre < -0.28, centre)
+
+
+def search(truth, step=0.2, reach=0.8):
+    heights = {}
+    while len(heights) < 20:
+        x = fit.next_offset(heights, step, reach)
+        if x is None:
+            break
+        heights[x] = truth(x)
+    return sorted(heights)
+
+
+order = search(lambda x: fit.median(T0_Y.get(x, [-9.])))
+check("Suche klettert zur Mitte und bleibt dort",
+      order == [-.8, -.6, -.4, -.2, 0., .2], order)
+order = search(lambda x: None if x > 0.1 else -abs(x))
+check("Suche geht nicht ueber eine raue Stelle hinaus",
+      order == [-.4, -.2, 0., .2], order)
+order = search(lambda x: x)
+check("Suche endet an RANGE", max(order) == 0.8, order)
 sim, obj, tmp = setup()
 sim.best = (0.12, -0.08)
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
@@ -685,7 +711,7 @@ sim, obj, tmp = setup()
 sim.best = (-0.35, 0.)
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
 xy = obj.results.get('1', {}).get('xy', {})
-check("Mitte weit daneben: sucht dort weiter, andere Seite endet frueh",
+check("Mitte weit daneben: sucht dort weiter",
       err is None and abs(xy['x']['centre'] + 0.35) < 0.06
       and max(p['offset'] for p in xy['x']['points']) <= 0.4
       and min(p['offset'] for p in xy['x']['points']) <= -0.6, (err, xy))

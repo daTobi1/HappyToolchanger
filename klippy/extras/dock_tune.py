@@ -45,7 +45,6 @@ class DockTune:
         self.repeats = config.getint('repeats', 3, minval=1, maxval=10)
         # Weiter daneben wird ein Tool schief angehoben und kann aus dem
         # Dock fallen.
-        self.contact_drop = 0.1       # mm, DOCK_XY: Seite fertig
         self.max_offset = config.getfloat('max_offset', 0.5, minval=0.,
                                           maxval=1.)
         # DOCK_HEIGHT: so weit hebt der Schlitten nach dem Schalten des
@@ -481,17 +480,17 @@ class DockTune:
     cmd_DOCK_XY_help = (
         "Lift a docked tool with small X/Y offsets and look for the position "
         "where the pins touch it latest. Saves nothing. T=<n> "
-        "[RANGE=0.8] [STEP=0.2] [REPEATS=2]")
+        "[RANGE=0.8] [STEP=0.2] [REPEATS=3]")
 
     def cmd_DOCK_XY(self, gcmd):
         tool_nr = gcmd.get_int('T')
-        # Weiter als max_offset: jede Seite endet selbst, sobald die
-        # Beruehrung frueher kommt, es rauer wird oder das Tool nicht sitzt
+        # Weiter als max_offset: die Suche bleibt um die beste Stelle und
+        # geht nicht weiter, wo es rauer wird oder das Tool nicht sitzt
         reach = gcmd.get_float('RANGE', 0.8, minval=0.1, maxval=0.8)
         step = gcmd.get_float('STEP', 0.2, minval=0.05, maxval=0.25)
         if step * 2. > reach + 1e-6:
             raise gcmd.error("RANGE must be at least twice STEP")
-        repeats = gcmd.get_int('REPEATS', 2, minval=2, maxval=5)
+        repeats = gcmd.get_int('REPEATS', 3, minval=2, maxval=5)
         axes = {}
         centre = [0., 0.]
 
@@ -540,11 +539,11 @@ class DockTune:
 
     def _scan_axis(self, tool_nr, geo, chip, path, index, centre, reach,
                    step, repeats):
-        """Eine Achse von der Mitte nach aussen. Eine Seite endet, sobald
-        die Beruehrung dort klar frueher kommt, es deutlich rauer wird oder
-        das Tool nicht mehr sitzt."""
+        """Eine Achse: zur spaetesten Beruehrung klettern und um sie herum
+        messen. Wo es deutlich rauer wird oder das Tool nicht sitzt, geht es
+        nicht weiter."""
         x, y, _z = geo['park']
-        values, points = {}, []
+        values, points, heights = {}, [], {}
 
         def lift_at(offset):
             pos = [x + centre[0], y + centre[1]]
@@ -578,16 +577,14 @@ class DockTune:
             raise self.printer.command_error(
                 "T%d does not seat at its current position" % tool_nr)
         limit = max(1., 2. * middle['peak_g'])
-        for side in (1., -1.):
-            for offset in fit.scan_offsets(reach, step):
-                point = lift_at(side * offset)
-                if not point['seated'] or point['peak_g'] > limit:
-                    break
-                heights = [p['contact_z'] for p in points
-                           if p['contact_z'] is not None]
-                if (point['contact_z'] is not None and point['contact_z']
-                        < max(heights) - self.contact_drop):
-                    break
+        heights[0.] = middle['contact_z']
+        while True:
+            offset = fit.next_offset(heights, step, reach)
+            if offset is None:
+                break
+            point = lift_at(offset)
+            rough = not point['seated'] or point['peak_g'] > limit
+            heights[offset] = None if rough else point['contact_z']
         points.sort(key=lambda p: p['offset'])
         result = {'points': points, 'centre': None, 'reason': None}
         try:
