@@ -160,7 +160,8 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
 
 - Die Stöße über 0,22 g liegen immer in den ersten Hundertstelsekunden des
   ersten Schritts, vermutlich Nachschwingen vom Heben. Nach 30 Sekunden Warten
-  auf 348,34 mm fehlten sie.
+  auf 348,34 mm fehlten sie. Seitdem wartet der Befehl nach dem Heben
+  0,5 s und wertet Stöße erst ab dem Losfahren aus.
 - Alle Läufe waren nur mit dem Eddy gehomt. Nach dem Tap lag der Kopf an diesem
   Tag 0,4 bis 0,5 mm tiefer. Als Parkhöhe ist deshalb 349,0 mm vorgesehen statt
   der gerechneten 348,34.

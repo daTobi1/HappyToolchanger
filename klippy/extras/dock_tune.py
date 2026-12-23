@@ -491,6 +491,7 @@ class DockTune:
                 self.printer.lookup_object('toolhead').wait_moves()
                 reactor = self.printer.get_reactor()
                 reactor.pause(reactor.monotonic() + wait)
+            self.printer.lookup_object('toolhead').dwell(0.5)
             steps = []
             found = self._pull_out(tool_nr, geo, chip, out, steps,
                                    ref_peak, ref_tilts, height == park_z)
@@ -546,6 +547,7 @@ class DockTune:
         client = chip.start_internal_client()
         try:
             toolhead.dwell(0.2)
+            start = toolhead.get_last_move_time()
             self._move(y=y, speed=self.release_speed)
             still = toolhead.get_last_move_time() + 0.1
             toolhead.dwell(0.4)
@@ -559,7 +561,10 @@ class DockTune:
         if vector is None:
             raise self.printer.command_error(
                 "Not enough accelerometer samples while pulling out")
-        return round(max(fit.highpass(samples)), 3), vector, samples
+        # Erst ab dem Losfahren: davor schwingt das Tool noch vom Heben nach
+        peak = max([r for s, r in zip(samples, fit.highpass(samples))
+                    if s[0] >= start] or [0.])
+        return round(peak, 3), vector, samples
 
     def _with_docked_tool(self, gcmd, tool_nr, dx, dy, depth, free_entry,
                           work):
