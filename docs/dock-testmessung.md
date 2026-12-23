@@ -7,8 +7,8 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 |---|---|
 | `POSITION_CHECK [MAX=0.3]` | Homt X und Y neu und meldet, wie weit der Kopf neben der angenommenen Position stand. Über `MAX` bricht er mit einem Fehler ab. |
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
-| `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=12]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
-| `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
+| `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
+| `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
@@ -30,9 +30,9 @@ Pfad (10 mm unter der Parkhöhe), höchstens 20 mm. Höher geht nicht.
    travel_speed: 100.0 # mm/s für die Anfahrt
    repeats: 3
    max_offset: 0.5     # mm, Grenze für X und Y bei DOCK_MEASURE
-   seat_margin: 1.0    # mm, so weit hebt der Schlitten nach dem Schalten weiter
-   entry_clearance: 2.5 # mm Luft zwischen Pins und Schlitten beim Einfahren
-   height_depth: 12.0  # mm, Einfahrtiefe für DOCK_HEIGHT und DOCK_RELEASE
+   seat_margin: 1.6    # mm, so weit hebt der Schlitten nach dem Schalten weiter
+   entry_clearance: 1.8 # mm Luft zwischen Pins und Schlitten beim Einfahren
+   height_depth: 0     # mm, Einfahrtiefe für DOCK_HEIGHT und DOCK_RELEASE, 0 = wie der Pfad
    release_speed: 5.0  # mm/s beim Herausziehen in DOCK_RELEASE
    ```
 3. Klipper neu starten.
@@ -74,11 +74,12 @@ sollen aus diesen Läufen kommen.
 - Nicht geprüft wird, ob das Tool mit der neuen Parkhöhe nach oben frei aus dem
   Dock kommt. Dafür gibt es `DOCK_RELEASE`.
 
-Aus den beiden Läufen mit T0 am 350er ergibt sich rechnerisch eine Parkhöhe
-von etwa 348,25 statt 352 mm mit 8,3 mm Einfahrtiefe. Bleibt die Parkhöhe,
-sind es 12,1 mm.
-Mit der tieferen Parkhöhe könnten die 10 mm aus der Config also bleiben, sie
-ließen dann rund 4 mm Luft.
+**Tiefer ist nicht automatisch besser.** Am 350er streifte der Schlitten unter
+T0 bei Z 339 etwas anderes, bei Z 340 nicht, und die Pins liegen bei etwa
+Z 342,3. Eine neue Tiefe deshalb in 1-mm-Schritten ausprobieren.
+
+Aus dem Lauf mit T0 am 350er ergibt sich mit den heutigen Vorgaben eine
+Parkhöhe von 348,94 mm mit 8,5 mm Einfahrtiefe.
 
 ## Wie DOCK_RELEASE prüft
 
@@ -165,5 +166,13 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
 - Alle Läufe waren nur mit dem Eddy gehomt. Nach dem Tap lag der Kopf an diesem
   Tag 0,4 bis 0,5 mm tiefer. Als Parkhöhe ist deshalb 349,0 mm vorgesehen statt
   der gerechneten 348,34.
-- Noch offen: ein normaler Wechsel in voller Geschwindigkeit, der Weg nach den
-  ersten 9,5 mm und die anderen Tools.
+
+## Normaler Wechsel mit 349 mm Parkhöhe, 10 mm Einfahrtiefe (23.12.2026)
+
+- Zweimal in voller Geschwindigkeit abgelegt und aufgenommen, ohne Fehler.
+- Beim leeren Einfahren (Z 339) beide Male ein kurzer Stoß an derselben Stelle,
+  0,93 und 0,95 mm vor dem Dock, mit 0,33 und 0,28 g. Bei Z 340 war dort
+  dreimal nichts. Was der Schlitten streift, ist nicht bekannt.
+- Der zweite Lauf brach beim Tasten mit „Communication timeout during homing“
+  ab. Der Schlitten fuhr selbst heraus und nahm T0 wieder auf.
+- Nächster Versuch: 349 mm mit 8,5 mm Einfahrtiefe (Z 340,5), nur für T0.

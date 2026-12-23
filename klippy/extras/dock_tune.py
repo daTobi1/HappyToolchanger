@@ -46,12 +46,15 @@ class DockTune:
         self.max_offset = config.getfloat('max_offset', 0.5, minval=0.,
                                           maxval=1.)
         # DOCK_HEIGHT: so weit hebt der Schlitten nach dem Schalten des
-        # Tap-Sensors weiter, und so viel Luft bleibt beim Einfahren.
-        self.seat_margin = config.getfloat('seat_margin', 1., minval=0.3,
+        # Tap-Sensors weiter, und so viel Luft bleibt beim Einfahren. Mehr
+        # Luft ist nicht besser: am 350er streift der Schlitten 3,3 mm
+        # unter den Pins von T0 schon wieder etwas, bei 2,3 mm nicht.
+        self.seat_margin = config.getfloat('seat_margin', 1.6, minval=0.3,
                                            maxval=5.)
-        self.entry_clearance = config.getfloat('entry_clearance', 2.5,
+        self.entry_clearance = config.getfloat('entry_clearance', 1.8,
                                                minval=1., maxval=6.)
-        self.height_depth = config.getfloat('height_depth', 12., minval=5.,
+        # 0 = so tief wie der Pfad des Tools
+        self.height_depth = config.getfloat('height_depth', 0., minval=0.,
                                             maxval=20.)
         self.release_speed = config.getfloat('release_speed', 5., above=0.,
                                              maxval=20.)
@@ -375,7 +378,7 @@ class DockTune:
     def cmd_DOCK_HEIGHT(self, gcmd):
         tool_nr = gcmd.get_int('T')
         repeats = gcmd.get_int('REPEATS', self.repeats, minval=2, maxval=10)
-        depth = gcmd.get_float('DEPTH', self.height_depth, minval=5.,
+        depth = gcmd.get_float('DEPTH', self.height_depth, minval=0.,
                                maxval=20.)
         geo, triggers, lifts = self._measure(gcmd, tool_nr, repeats, 0., 0.,
                                              depth, free_entry=True)
@@ -422,12 +425,15 @@ class DockTune:
 
     cmd_DOCK_RELEASE_help = (
         "Check that a docked tool still comes free with a lower park height. "
-        "Saves nothing. T=<n> [Z=<park height>] [STEP=1] [WAIT=10]")
+        "Saves nothing. T=<n> [Z=<park height>] [STEP=1] [WAIT=10] "
+        "[DEPTH=<mm>]")
 
     def cmd_DOCK_RELEASE(self, gcmd):
         tool_nr = gcmd.get_int('T')
         wanted = gcmd.get_float('Z', 0., minval=0.)
         step = gcmd.get_float('STEP', 1., minval=0.2, maxval=2.)
+        depth = gcmd.get_float('DEPTH', self.height_depth, minval=0.,
+                               maxval=20.)
         wait = gcmd.get_float('WAIT', 10., minval=0., maxval=60.)
         result = {}
 
@@ -436,7 +442,7 @@ class DockTune:
                                              wanted, step, wait, path))
             self._write_line(path, {'release': result})
         _geo, _entry, path = self._with_docked_tool(
-            gcmd, tool_nr, 0., 0., self.height_depth, True, work)
+            gcmd, tool_nr, 0., 0., depth, True, work)
         old = dict(self.results.get(str(tool_nr), {}), release=result)
         self.results = dict(self.results, **{str(tool_nr): old})
         lines = ["=== DOCK_RELEASE T%d: nichts gespeichert ===" % tool_nr]
@@ -648,8 +654,9 @@ class DockTune:
             self._write_samples(path, 'entry', entry, times, samples)
             if free_entry and entry['contact_y'] is not None:
                 raise self.printer.command_error(
-                    "The pins still touch the shuttle %.1f mm below the park "
-                    "height - repeat with a larger DEPTH"
+                    "Contact while moving in %.1f mm below the park height - "
+                    "too high (pins) or too deep. Compare with another DEPTH, "
+                    "1 mm at a time"
                     % -geo['approach'][-1][2])
             work(geo, chip, path)
         except Exception as e:

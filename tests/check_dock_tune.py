@@ -373,11 +373,12 @@ except ValueError:
     check("Pfad ohne senkrechten Hub wird abgelehnt", True)
 
 # Echte Werte der beiden Laeufe mit T0 am 350er, 23.12.2026
-prop = fit.propose_height(352., [-4.8, -4.70875], [-9.5, -9.546], -12.,
-                          [True, True], 1., 2.5)
-check("T0 am 350er: Parkhoehe rund 348,25, Tiefe rund 8,3 mm",
-      abs(prop['park_z'] - 348.25) < 0.01 and prop['depth'] == 8.3
-      and prop['depth_old_park'] == 12.1, prop)
+prop = fit.propose_height(352., [-4.666, -4.661, -4.661],
+                          [-9.707, -9.713, -9.711], -12., [True] * 3,
+                          1.6, 1.8)
+check("T0 am 350er: Parkhoehe rund 348,94, Tiefe 8,5 mm",
+      abs(prop['park_z'] - 348.94) < 0.01 and prop['depth'] == 8.5
+      and prop['depth_old_park'] == 11.6, prop)
 for name, args in (
         ("Kontakt am Hubbeginn", ([-4.8] * 2, [-9.5] * 2, -10., [1, 1])),
         ("Streuung zu gross", ([-4.8, -4.4], [-9.5] * 2, -13., [1, 1])),
@@ -520,11 +521,11 @@ check("DEPTH kleiner als der Pfad faehrt nicht hoeher",
 # --- DOCK_HEIGHT ----------------------------------------------------------
 sim, obj, tmp = setup()
 sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.7
-err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1, DEPTH=12))
 prop = obj.results['1'].get('proposal', {})
 check("DOCK_HEIGHT schlaegt Parkhoehe und Tiefe vor",
-      err is None and abs(prop['park_z'] - 348.3) < 0.02
-      and abs(prop['depth'] - 8.3) < 0.11, (err, prop))
+      err is None and abs(prop['park_z'] - 348.9) < 0.02
+      and abs(prop['depth'] - 8.2) < 0.11, (err, prop))
 check("Ablegen und Aufnehmen fahren dabei 12 mm tief",
       sim.paths == [[(-12., -12.)] * 2] * 2, sim.paths)
 check("Pfade und Parkhoehe danach unveraendert",
@@ -534,9 +535,9 @@ check("Pfade und Parkhoehe danach unveraendert",
           for t in sim.tc.tools.values()))
 sim, obj, tmp = setup()
 sim.pins_below = 14.
-err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1, DEPTH=12))
 check("Schleift es auch bei 12 mm: kein Hub, kein Vorschlag",
-      err and "larger DEPTH" in err and sim.on_head == 0
+      err and "another DEPTH" in err and sim.on_head == 0
       and max(m[3][2] for m in moves(sim)) <= 342. + 1e-9
       and '1' not in obj.results, err)
 check("Pfade auch nach einem Fehler zurueck",
@@ -544,7 +545,7 @@ check("Pfade auch nach einem Fehler zurueck",
 
 sim, obj, tmp = setup()
 sim.trigger_below = -1.
-err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1, DEPTH=12))
 check("Kein Vorschlag ist kein Fehler (Toolchanger bleibt initialisiert)",
       err is None and "kein Vorschlag" in sim.out[-1]
       and 'proposal' not in obj.results['1'], (err, sim.out[-1:]))
@@ -559,13 +560,13 @@ def pulled(sim):
 
 sim, obj, tmp = setup()
 sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
-err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, DEPTH=12))
 rel = obj.results.get('1', {}).get('release', {})
-check("Freies Dock: Zielhoehe 348,34 erreicht",
-      err is None and rel['lowest_free'] == rel['target'] == 348.34
+check("Freies Dock: Zielhoehe 348,94 erreicht",
+      err is None and rel['lowest_free'] == rel['target'] == 348.94
       and all(h['free'] for h in rel['heights']), (err, rel))
 check("Schrittweise tiefer, zuerst die bisherige Hoehe",
-      pulled(sim) == [352., 351., 350., 349., 348.34], pulled(sim))
+      pulled(sim) == [352., 351., 350., 349., 348.94], pulled(sim))
 files = glob.glob(os.path.join(tmp, '*.jsonl'))
 check("Rohdaten jedes Schritts gespeichert",
       sum('"pull"' in ln for ln in open(files[0])) == 5 * 20, files)
@@ -579,7 +580,7 @@ check("Keine Parkhoehe veraendert",
 sim, obj, tmp = setup()
 sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
 sim.free_z = 350.
-err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, DEPTH=12))
 rel = obj.results.get('1', {}).get('release', {})
 check("Anstossen bei 349: tiefste freie Hoehe 350",
       err is None and rel['lowest_free'] == 350.
@@ -592,7 +593,7 @@ check("Beim ersten Kontakt umgekehrt, nicht weiter gezogen",
 sim, obj, tmp = setup()
 sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.66
 for z in (347.5, 352., 353.):
-    err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, Z=z))
+    err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, DEPTH=12, Z=z))
     check("Z=%.1f abgelehnt, Tool nicht herausgezogen" % z,
           err and "is not between" in err and not pulled(sim)
           and sim.on_head == 0, err)
@@ -608,7 +609,7 @@ def failing(start, end, rate=1600.):
 
 
 sim.samples = failing
-err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1))
+err = error_of(obj.cmd_DOCK_RELEASE, Gcmd(sim, T=1, DEPTH=12))
 check("Sensorausfall beim Herausziehen: zurueck, absenken, altes Tool",
       err and "accelerometer" in err and sim.on_head == 0
       and not sim.carried and sim.events[-1] == ('select', 'T0', SAFE_Y),
