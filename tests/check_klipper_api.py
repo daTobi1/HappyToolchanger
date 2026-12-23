@@ -207,6 +207,30 @@ def main():
            "homing.home_rails sendet jetzt evtl. doch ein Event fuer den "
            "Probe-Pfad -- der G28-Wrapper koennte dadurch ueberfluessig sein")
 
+    # --- dock_tune.py: Schalthoehe im Dock und Versatz nach dem Homen ---
+    if hasattr(homing, "HomingMove"):
+        has_attrs(homing.HomingMove, ["homing_move", "check_no_movement"],
+                  "homing.HomingMove")
+        p = arg_names(getattr(homing.HomingMove, "homing_move", None))
+        ok(all(a in p for a in ("movepos", "speed", "probe_pos",
+                                "triggered")),
+           "homing.HomingMove.homing_move Signatur geaendert", "ist %s" % p)
+        src = source_of(getattr(homing.HomingMove, "homing_move", None))
+        ok("No trigger on" in src,
+           "homing_move meldet einen fehlenden Trigger anders",
+           "dock_tune erkennt daran, dass der Tap-Sensor nicht schaltet")
+        ok("homing:homing_move_end" in src,
+           "homing_move sendet kein homing:homing_move_end mehr",
+           "POSITION_CHECK zaehlt darueber, ob wirklich gehomt wurde")
+    import stepper as stepper_mod
+    has_attrs(getattr(stepper_mod, "MCU_stepper", None),
+              ["get_name", "mcu_to_commanded_position"],
+              "stepper.MCU_stepper")
+    from extras import adxl345
+    has_attrs(getattr(adxl345, "AccelQueryHelper", None),
+              ["finish_measurements", "get_samples"],
+              "adxl345.AccelQueryHelper")
+
     # --- gcode.py: Parameterwerte mit Leerzeichen brauchen shlex ---
     gc = getattr(gcode_mod, "GCodeDispatch", None)
     ok(gc is not None, "gcode.GCodeDispatch fehlt")

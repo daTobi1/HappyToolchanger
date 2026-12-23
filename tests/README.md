@@ -563,3 +563,16 @@ definierte T-Makros und KlipperScreen-Knoepfe ohne Makro. Braucht `jinja2`:
 ```bash
 ~/klippy-env/bin/python tests/check_print_macros.py [configs-Ordner]
 ```
+
+## `check_dock_tune.py`
+
+Prueft `POSITION_CHECK` und `DOCK_MEASURE` gegen einen nachgebildeten Drucker:
+Versatzrechnung, Auswertung der Stosskurve, Reihenfolge der Fahrten, nie ueber
+die Parkhoehe, Verhalten bei Fehlern im Dock. Braucht kein Klipper:
+
+```bash
+python3 tests/check_dock_tune.py
+```
+
+Was er **nicht** zeigt: ob Schalthoehe und Stoesse am echten Dock ein
+brauchbares Signal geben.

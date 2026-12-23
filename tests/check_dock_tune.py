@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""POSITION_CHECK und DOCK_MEASURE gegen einen nachgebildeten Drucker.
+
+Braucht kein Klipper und bewegt nichts:
+
+    python3 tests/check_dock_tune.py
+
+Exit-Code 0 = sauber, 1 = Befunde.
+"""
+import glob
+import importlib
+import json
+import logging
+import math
+import os
+import random
+import sys
+import tempfile
+import types
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+extras = types.ModuleType("extras")
+extras.__path__ = [os.path.join(ROOT, "klippy", "extras")]
+sys.modules["extras"] = extras
+for name in ("homing", "probe", "manual_probe"):
+    stub = types.ModuleType("extras." + name)
+    sys.modules["extras." + name] = stub
+    setattr(extras, name, stub)
+homing = sys.modules["extras.homing"]
+fit = importlib.import_module("extras.dock_tune_fit")
+dt = importlib.import_module("extras.dock_tune")
+
+logging.disable(logging.CRITICAL)   # die gewollten Fehler unten
+failures = 0
+
+
+def check(name, ok, detail=""):
+    global failures
+    print("%-4s %s%s" % ("ok" if ok else "FAIL", name,
+                         "" if ok else "  -- %s" % (detail,)))
+    failures += not ok
+
+
+class CommandError(Exception):
+    pass
+
+
+PARK = {0: (6., -10.3, 352.), 1: (74., -9., 352.)}
+SAFE_Y = 120.
+PATH = [{'z': -10, 'y': 16}, {'z': -10, 'y': 0},
+        {'z': 0, 'y': 0, 'f': 0.5, 'verify': 1}]
+
+
+class Sim:
+    """Drucker mit CoreXY, zwei Tools im Dock, Tap-Sensor, Accelerometer."""
+
+    def __init__(self):
+        self.t = 0.
+        self.pos = [175., 175., 50.]
+        self.log = []           # (t0, t1, von, nach)
+        self.events = []
+        self.offset_mm = [0., 0.]     # Schrittverlust: angenommen - wirklich
+        self.ref = {'stepper_x': 1., 'stepper_y': 2., 'stepper_z': 3.}
+        self.on_head = 0
+        self.trigger_below = 1.2      # Sensor schaltet so weit unter Park
+        self.stuck = False
+        self.homes = True
+        self.qgl = True
+        self.state = 'standby'
+        self.homed = 'xyz'
+        self.fail_homing = None
+        self.fail_accel = None
+        self.shutdown = False
+        self.handlers = {}
+        self.keep_tool = False
+        self.pickup_fails = False
+        self.scripts = []
+
+    # Klipper-Objekte, alle in einem
+    def lookup_object(self, name, default='raise'):
+        objs = {'gcode': self, 'toolhead': self, 'toolchanger': self.tc,
+                'tool_probe_endstop': self.tpe, 'offset': self.offset,
+                'print_stats': NS(get_status=lambda e: {'state': self.state}),
+                'quad_gantry_level': NS(
+                    get_status=lambda e: {'applied': self.qgl}),
+                'adxl345 T1': self, 'bed_mesh': self.mesh}
+        if name in objs and objs[name] is not None:
+            return objs[name]
+        assert default != 'raise', name
+        return default
+
+    mesh = None
+    command_error = CommandError
+
+    def load_object(self, config, name):
+        return self.gm
+
+    def register_event_handler(self, name, cb):
+        self.handlers[name] = cb
+
+    def is_shutdown(self):
+        return self.shutdown
+
+    def get_reactor(self):
+        return self
+
+    def monotonic(self):
+        return self.t
+
+    def pause(self, t):
+        self.t = max(self.t, t)
+
+    def register_command(self, name, cb, desc=None):
+        self.events.append(('cmd', name))
+
+    def respond_info(self, msg):
+        self.out.append(msg)
+
+    def get_status(self, eventtime=None):
+        return {'homed_axes': self.homed}
+
+    def wait_moves(self):
+        pass
+
+    def flush_step_generation(self):
+        pass
+
+    def get_last_move_time(self):
+        return self.t
+
+    def dwell(self, d):
+        self.log.append((self.t, self.t + d, tuple(self.pos),
+                         tuple(self.pos)))
+        self.t += d
+
+    def get_position(self):
+        return list(self.pos) + [0.]
+
+    def manual_move(self, coord, speed):
+        new = [p if c is None else c for p, c in zip(self.pos, coord)]
+        dist = math.dist(self.pos, new)
+        self.log.append((self.t, self.t + dist / speed, tuple(self.pos),
+                         tuple(new)))
+        self.t += dist / speed
+        self.pos = new
+
+    def get_kinematics(self):
+        return self
+
+    def get_steppers(self):
+        return [NS(get_name=lambda n=n: n,
+                   mcu_to_commanded_position=lambda p, n=n: self.ref[n])
+                for n in self.ref]
+
+    def calc_position(self, sp):
+        a, b = sp['stepper_x'], sp['stepper_y']
+        return [0.5 * (a + b), 0.5 * (a - b), sp['stepper_z']]
+
+    def run_script_from_command(self, script):
+        self.scripts.append(script)
+        if script == "G28 X Y" and self.homes:
+            dx, dy = self.offset_mm
+            self.ref['stepper_x'] -= dx + dy
+            self.ref['stepper_y'] -= dx - dy
+            self.offset_mm = [0., 0.]
+            for _ in range(2):
+                self.handlers['homing:homing_move_end'](None)
+
+    # Tap-Sensor: offen = Tool sitzt auf dem Schlitten
+    def docked_open(self, nr):
+        x, y, z = PARK[nr]
+        return (abs(self.pos[0] - x) < 2 and abs(self.pos[1] - y) < 2
+                and (self.stuck or self.pos[2] >= z - self.trigger_below))
+
+    def open_tools(self):
+        nrs = [n for n in PARK if n == self.on_head
+               or (self.on_head is None and self.docked_open(n))]
+        return [NS(tool=n) for n in nrs]
+
+    # Accelerometer
+    def start_internal_client(self):
+        if self.fail_accel:
+            raise self.fail_accel
+        start = self.t
+        me = self
+
+        class Client:
+            def finish_measurements(self):
+                self.end = me.t
+
+            def get_samples(self):
+                return me.samples(start, self.end)
+        return Client()
+
+    def samples(self, start, end, rate=1600.):
+        rnd = random.Random(1)
+        out = []
+        moves = [m for m in self.log if m[1] > start]
+        contact = PARK[1][2] - 3.
+        hit = None
+        i = 0
+        for k in range(int((end - start) * rate)):
+            t = start + k / rate
+            while i < len(moves) - 1 and t > moves[i][1]:
+                i += 1
+            t0, t1, a, b = moves[i]
+            f = min(1., max(0., (t - t0) / (t1 - t0))) if t1 > t0 else 1.
+            z = a[2] + (b[2] - a[2]) * f
+            if hit is None and z >= contact:
+                hit = t
+            knock = 0.
+            if hit is not None and t < hit + 0.02:
+                knock = 1.5 * fit.FREEFALL * math.sin((t - hit) * 2500.)
+            tilt = math.radians(1.) if z >= PARK[1][2] - 0.5 else 0.
+            g = fit.FREEFALL
+            out.append((t, g * math.sin(tilt) + knock + rnd.gauss(0, 100),
+                        rnd.gauss(0, 100),
+                        g * math.cos(tilt) + rnd.gauss(0, 100)))
+        return out
+
+
+class NS(types.SimpleNamespace):
+    pass
+
+
+class Gcmd:
+    error = CommandError
+
+    def __init__(self, sim, **params):
+        self.p = params
+        self.sim = sim
+
+    def _get(self, name, default, cast, minval, maxval):
+        if name not in self.p:
+            assert default is not None, name
+            return default
+        v = cast(self.p[name])
+        if (minval is not None and v < minval) or (
+                maxval is not None and v > maxval):
+            raise CommandError("%s out of range" % name)
+        return v
+
+    def get_int(self, name, default=None, minval=None, maxval=None):
+        return self._get(name, default, int, minval, maxval)
+
+    def get_float(self, name, default=None, minval=None, maxval=None,
+                  above=None):
+        return self._get(name, default, float, minval, maxval)
+
+    def respond_info(self, msg):
+        self.sim.out.append(msg)
+
+
+class Config:
+    def __init__(self, sim, **values):
+        self.sim, self.values = sim, values
+
+    def get_printer(self):
+        return self.sim
+
+    def get(self, name, default=None, **kw):
+        return self.values.get(name, default)
+    getfloat = getint = get
+
+
+def setup():
+    sim = Sim()
+    sim.out = []
+    sim.gm = NS(get_status=lambda e=None: {'homing_origin': [0, 0, .05, 0]},
+                reset_last_position=lambda: None)
+    tools = {n: NS(tool_number=n, name='T%d' % n, params=dict(
+        params_park_x=p[0], params_park_y=p[1], params_park_z=p[2],
+        params_safe_y=SAFE_Y, params_pickup_path=PATH))
+        for n, p in PARK.items()}
+
+    def select_tool(gcmd, tool, restore):
+        # Wechsel nur mit dem Kopf hinter der Sicherheitslinie
+        sim.events.append(('select', tool and tool.name, sim.pos[1]))
+        if tool is not None and sim.pickup_fails:
+            raise CommandError("pickup failed")
+        sim.tc.active_tool = tool
+        sim.on_head = tool.tool_number if tool else (
+            0 if sim.keep_tool else None)
+        sim.pos = [6., SAFE_Y, 342.]
+    sim.tc = NS(tools=tools, active_tool=tools[0], status='ready',
+                select_tool=select_tool)
+    endstop = object()
+    probe = NS(mcu_endstop=endstop)
+    sim.tpe = NS(tool_probes={n: NS(tool=n, mcu_probe=probe) for n in PARK},
+                 mcu_probe=NS(_get_endstop=lambda o: o.mcu_endstop),
+                 _query_open_tools=sim.open_tools)
+    sim.offset = NS(dock_state=None, _tool_accel_chip=lambda n: 'adxl345 T1',
+                    _stop_crash_detection=lambda: None)
+
+    class HomingMove:
+        def __init__(self, printer, endstops):
+            assert endstops[0][0] is endstop
+            self.moved = True
+
+        def homing_move(self, target, speed, probe_pos=False,
+                        triggered=True):
+            assert triggered is False and probe_pos
+            trig = PARK[1][2] - sim.trigger_below
+            if sim.fail_homing:
+                sim.manual_move([None, None, sim.pos[2] + 4.], speed)
+                raise CommandError(sim.fail_homing)
+            if trig > target[2]:
+                sim.manual_move(target[:3], speed)
+                raise CommandError("No trigger on tap after full movement")
+            sim.manual_move([None, None, trig + 0.01], speed)
+            return [target[0], target[1], trig, 0.]
+
+        def check_no_movement(self):
+            return None
+    homing.HomingMove = HomingMove
+    tmp = tempfile.mkdtemp()
+    return sim, dt.load_config(Config(sim, data_dir=tmp)), tmp
+
+
+def error_of(fn, *args):
+    try:
+        fn(*args)
+    except CommandError as e:
+        return str(e)
+    return None
+
+
+def moves(sim):
+    return [m for m in sim.log if m[2] != m[3]]
+
+
+# --- Rechenteil -----------------------------------------------------------
+check("Versatztext nennt die Richtung",
+      fit.describe_error(2.38, -0.5)
+      == "2.38 mm weiter links und 0.50 mm weiter hinten",
+      fit.describe_error(2.38, -0.5))
+check("Winkel zwischen Schwerkraftvektoren",
+      abs(fit.angle_deg([0, 0, 1], [0, math.sin(.01), math.cos(.01)])
+          - math.degrees(.01)) < 1e-9)
+check("Konstante Beschleunigung ist kein Stoss",
+      max(fit.highpass([(i / 1000., 1., 2., 9806.) for i in range(500)]))
+      < 1e-6)
+try:
+    fit.split_pickup_path([(0., 16., 0.), (0., 0., 0.)])
+    check("Pfad ohne senkrechten Hub wird abgelehnt", False)
+except ValueError:
+    check("Pfad ohne senkrechten Hub wird abgelehnt", True)
+
+# --- POSITION_CHECK -------------------------------------------------------
+sim, obj, tmp = setup()
+check("Position stimmt: kein Fehler",
+      error_of(obj.cmd_POSITION_CHECK, Gcmd(sim)) is None)
+check("Babystep nach dem Homen wiederhergestellt",
+      sim.scripts[-1] == "SET_GCODE_OFFSET X=0.0000 Y=0.0000 Z=0.0500",
+      sim.scripts)
+sim.offset_mm = [2.38, -0.1]
+err = error_of(obj.cmd_POSITION_CHECK, Gcmd(sim))
+check("2,38 mm Schrittverlust gemeldet",
+      err and "2.38 mm weiter links" in err, err)
+check("Versatz steht im Status", obj.last_shift == {'x': 2.38, 'y': -0.1},
+      obj.last_shift)
+check("Zweite Pruefung wieder sauber",
+      error_of(obj.cmd_POSITION_CHECK, Gcmd(sim)) is None)
+sim.offset_mm = [0.4, 0.]
+check("MAX hebt die Grenze an",
+      error_of(obj.cmd_POSITION_CHECK, Gcmd(sim, MAX=0.5)) is None)
+sim.homes = False
+err = error_of(obj.cmd_POSITION_CHECK, Gcmd(sim))
+check("Ausgelassenes Homen gilt nicht als in Ordnung",
+      err and "not homed" in err, err)
+
+# --- Sperren vor der ersten Bewegung --------------------------------------
+for name, change in (
+        ("Druck laeuft", lambda s: setattr(s, 'state', 'printing')),
+        ("Z nicht gehomt", lambda s: setattr(s, 'homed', 'xy')),
+        ("Gantry nicht gelevelt", lambda s: setattr(s, 'qgl', False)),
+        ("Kopf vor den Docks", lambda s: setattr(s, 'pos', [74., 0., 342.])),
+        ("Dock-Kalibrierung laeuft",
+         lambda s: setattr(s.offset, 'dock_state', {'step': 'x'})),
+        ("Kein Tool montiert",
+         lambda s: setattr(s.tc, 'active_tool', None)),
+        ("Sensor sieht anderes Tool", lambda s: setattr(s, 'on_head', 1)),
+        ("Kein Beschleunigungssensor",
+         lambda s: setattr(s.offset, '_tool_accel_chip', lambda n: None))):
+    sim, obj, tmp = setup()
+    change(sim)
+    err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1))
+    check("Gesperrt: " + name, err and not sim.log and not sim.scripts
+          and ('select', None, 175.) not in sim.events, err)
+sim, obj, tmp = setup()
+check("Versatz ueber 0,5 mm abgelehnt",
+      error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, X=0.6)) and not sim.log)
+sim.offset_mm = [2., 0.]
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1))
+check("Schrittverlust stoppt vor dem Ablegen",
+      err and sim.on_head == 0 and not sim.log, err)
+sim, obj, tmp = setup()
+sim.keep_tool = True
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1))
+check("Tool noch am Schlitten: kein Dock angefahren",
+      err and "should be empty" in err and not sim.log, err)
+
+# --- Ganzer Messlauf ------------------------------------------------------
+sim, obj, tmp = setup()
+sim.mesh = NS(z_mesh=object(), fade_target=0.12)
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, X=0.2))
+check("Messlauf ohne Fehler", err is None, err)
+res = obj.results.get('1', {})
+check("Schalthoehe 1,2 mm unter Park",
+      abs(res['trigger_z'] + 1.2) < 1e-6, res)
+check("Kontakt bei -3 mm erkannt", abs(res['contact_z'] + 3.) < 0.1, res)
+check("Stoss etwa 1,5 g", 1.2 < res['peak_g'] < 1.9, res)
+check("Neigung etwa 1 Grad", abs(res['tilt_deg'] - 1.) < 0.1, res)
+check("Tool sass in allen Hueben", res['seated'] == 3, res)
+check("Nie ueber die Parkhoehe",
+      max(m[3][2] for m in moves(sim)) <= PARK[1][2] + 1e-9)
+check("X im Dock um 0,2 mm versetzt",
+      all(abs(m[3][0] - 74.2) < 1e-9 for m in moves(sim) if m[3][1] < 60))
+check("Seitlich nur hinter der Sicherheitslinie",
+      all(m[2][1] >= SAFE_Y and m[3][1] >= SAFE_Y for m in moves(sim)
+          if abs(m[2][0] - m[3][0]) > 1e-9))
+check("Vor und zurueck nur unter dem Tool",
+      all(m[3][2] <= PARK[1][2] - 10 for m in moves(sim)
+          if abs(m[2][1] - m[3][1]) > 1e-9))
+check("Altes Tool hinter der Sicherheitslinie wieder geholt",
+      [e for e in sim.events if e[0] == 'select'][-1]
+      == ('select', 'T0', SAFE_Y) and sim.on_head == 0, sim.events)
+text = '\n'.join(sim.out)
+check("Bericht nennt Schalthoehe und Mesh",
+      "1.200 mm unter der Parkhoehe" in text and "+0.120 mm" in text, text)
+files = glob.glob(os.path.join(tmp, '*.jsonl'))
+lines = [json.loads(ln) for ln in open(files[0])] if files else []
+check("Rohdaten: Kopf, drei Huebe, Schalthoehen",
+      len(files) == 1 and len(lines) == 5 and len(lines[1]['samples']) > 1000,
+      len(lines))
+
+sim, obj, tmp = setup()
+sim.trigger_below = -1.
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1))
+check("Sensor schaltet nie: gemeldet statt abgebrochen",
+      err is None and obj.results['1']['trigger_missed'] == 1
+      and obj.results['1']['seated'] == 0, err)
+
+# --- Fehler im Dock -------------------------------------------------------
+for name, change in (
+        ("Timeout beim Homing-Zug", lambda s: setattr(
+            s, 'fail_homing', "Communication timeout during homing")),
+        ("Fehler am Beschleunigungssensor", lambda s: setattr(
+            s, 'fail_accel', CommandError("adxl"))),
+        ("Programmfehler", lambda s: setattr(
+            s, 'fail_accel', KeyError("x")))):
+    sim, obj, tmp = setup()
+    change(sim)
+    err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1))
+    check(name + ": aus dem Dock, altes Tool montiert",
+          err and "stopped" in err and sim.on_head == 0
+          and sim.events[-1] == ('select', 'T0', SAFE_Y), (err, sim.events))
+sim, obj, tmp = setup()
+sim.stuck = True
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1))
+check("Tool haengt am Schlitten: bleibt stehen",
+      err and "still on the shuttle" in err and sim.pos[1] == PARK[1][1]
+      and sim.on_head is None, (err, sim.pos))
+sim, obj, tmp = setup()
+sim.fail_accel, sim.pickup_fails = CommandError("adxl"), True
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1))
+check("Zweiter Fehler verdeckt den ersten nicht",
+      err and "pickup failed" in err and "adxl" in err, err)
+
+print("\n%s" % ("Alles in Ordnung." if not failures
+                else "%d Befunde." % failures))
+sys.exit(1 if failures else 0)

@@ -1,0 +1,169 @@
+# Rechenteil von dock_tune.py: Versatz nach dem Homen, Auswertung der
+# Beschleunigungsdaten eines Hubs ins Dock. Ohne Klipper importierbar, damit
+# die Tests (tests/check_dock_tune.py) ohne Drucker laufen.
+#
+# Die Idee, das Einfahren des leeren Schlittens mit dem Beschleunigungs-
+# sensor des gedockten Tools zu bewerten, stammt aus ktc-dock-autotune
+# (https://github.com/ChrisFo8390/ktc-dock-autotune, GPLv3).
+#
+# Copyright (C) 2026  HappyToolchanger
+# This file may be distributed under the terms of the GNU GPLv3 license.
+import math
+
+FREEFALL = 9806.65      # mm/s^2 je g
+
+
+def position_error(before, after, calc_position):
+    """Um wie viel lag die angenommene Position neben der wirklichen?
+
+    before/after: {stepper: kommandierte Position bei Schrittzaehler 0},
+    vor und nach dem Homen. Der Schrittzaehler laeuft beim Homen weiter,
+    nur der Bezug aendert sich. Hat der Motor keine Schritte verloren, sind
+    beide gleich. Rueckgabe (dx, dy) = angenommen minus wirklich."""
+    diff = {name: before[name] - after[name] for name in before}
+    pos = calc_position(diff)
+    return pos[0], pos[1]
+
+
+def describe_error(dx, dy):
+    parts = []
+    for value, plus, minus in ((dx, 'weiter links', 'weiter rechts'),
+                               (dy, 'weiter vorne', 'weiter hinten')):
+        if abs(value) >= 0.005:
+            parts.append("%.2f mm %s" % (abs(value),
+                                         plus if value > 0 else minus))
+    return ' und '.join(parts) if parts else 'genau richtig'
+
+
+def in_dock_zone(y, z, tools, clearance=100.):
+    """Steht der Kopf so, dass ein gerader Zug nach hinten ein Dock
+    treffen kann? tools: [(params_safe_y, params_park_z)]."""
+    return any(y < safe_y - 0.5 and z > park_z - clearance
+               for safe_y, park_z in tools)
+
+
+def split_pickup_path(points):
+    """points: Wegpunkte bis einschliesslich Sitz (dock_path_points()[0]).
+    Rueckgabe: Wegpunkte bis unter das Tool. Der letzte Zug zum Sitz muss
+    senkrecht nach oben gehen, sonst ist die Messung nicht moeglich."""
+    if len(points) < 2:
+        raise ValueError("no point below the seat")
+    low = points[-2]
+    if abs(low[0]) > 1e-6 or abs(low[1]) > 1e-6 or low[2] >= -0.5:
+        raise ValueError("the move to the seat is not a vertical lift")
+    return points[:-1]
+
+
+def highpass(samples, window=0.05):
+    """[(t, x, y, z)] in mm/s^2 -> Betrag des schnellen Anteils in g.
+    Schwerkraft, Neigung und sanfte Bewegung stecken im gleitenden Mittel
+    ueber window Sekunden und fallen heraus, Stoesse bleiben."""
+    n = len(samples)
+    if n < 3 or samples[-1][0] <= samples[0][0]:
+        return [0.] * n
+    rate = (n - 1) / (samples[-1][0] - samples[0][0])
+    half = max(1, int(rate * window / 2. + 0.5))
+    total = [0.] * n
+    for axis in (1, 2, 3):
+        prefix = [0.]
+        for s in samples:
+            prefix.append(prefix[-1] + s[axis])
+        for i in range(n):
+            lo, hi = max(0, i - half), min(n, i + half + 1)
+            d = samples[i][axis] - (prefix[hi] - prefix[lo]) / (hi - lo)
+            total[i] += d * d
+    return [math.sqrt(v) / FREEFALL for v in total]
+
+
+def mean_vector(samples, t_from, t_to):
+    part = [s for s in samples if t_from <= s[0] <= t_to]
+    if len(part) < 10:
+        return None
+    return [sum(s[a] for s in part) / len(part) for a in (1, 2, 3)]
+
+
+def angle_deg(a, b):
+    """Winkel zwischen zwei Schwerkraftvektoren in Grad."""
+    if a is None or b is None:
+        return None
+    na = math.sqrt(sum(v * v for v in a))
+    nb = math.sqrt(sum(v * v for v in b))
+    if na <= 0. or nb <= 0.:
+        return None
+    # atan2 statt acos: acos ist bei kleinen Winkeln numerisch unbrauchbar
+    cross = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+             a[0] * b[1] - a[1] * b[0])
+    dot = sum(p * q for p, q in zip(a, b))
+    return math.degrees(math.atan2(math.sqrt(sum(c * c for c in cross)), dot))
+
+
+def _rms(values):
+    return math.sqrt(sum(v * v for v in values) / len(values)) if values \
+        else 0.
+
+
+def analyse_lift(samples, times, low_z, top_z, free_mm=2.0, min_limit=0.2):
+    """Ein Hub: Ruhe, langsam hoch, Halten, wieder runter.
+
+    times: quiet (Beginn der Ruhe), up (Beginn des Hubs), top (oben
+    angekommen), down (Beginn der Rueckfahrt), end (wieder unten).
+    Hoehen relativ zur Parkposition. Das Rauschen kommt aus der Ruhe und
+    aus den ersten free_mm des Hubs, in denen der Schlitten das Tool noch
+    nicht beruehrt: so zaehlt das Brummen der Motoren nicht als Stoss."""
+    samples = [s for s in samples if times['quiet'] <= s[0] <= times['end']]
+    res = highpass(samples)
+    speed = (top_z - low_z) / (times['top'] - times['up'])
+    t_free = times['up'] + min(free_mm, (top_z - low_z) / 2.) / speed
+
+    def part(t_from, t_to):
+        return [(s[0], r) for s, r in zip(samples, res)
+                if t_from <= s[0] <= t_to]
+    quiet = part(times['quiet'], times['up'])
+    free = part(times['up'] + 0.05, t_free)
+    lift = part(t_free, times['down'])
+    if min(len(quiet), len(free), len(lift)) < 10:
+        raise ValueError("not enough accelerometer samples (%d/%d/%d)"
+                         % (len(quiet), len(free), len(lift)))
+    noise = max(_rms([r for _t, r in quiet]), _rms([r for _t, r in free]))
+    limit = max(min_limit, 6. * noise)
+
+    def height(t):
+        return min(top_z, low_z + (t - times['up']) * speed)
+    t_peak, peak = max(lift, key=lambda p: p[1])
+    first = next((t for t, r in lift if r > limit), None)
+    dt = (lift[-1][0] - lift[0][0]) / (len(lift) - 1)
+    energy = sum(r * r for _t, r in lift) * dt
+    energy = max(0., energy - noise * noise * (lift[-1][0] - lift[0][0]))
+    release = part(times['down'], times['end'])
+    settle = min(0.1, (times['down'] - times['top']) / 2.)
+    return {
+        'noise_g': round(noise, 4),
+        'limit_g': round(limit, 4),
+        'peak_g': round(peak, 3),
+        'peak_z': round(height(t_peak), 3),
+        'contact_z': round(height(first), 3) if first is not None else None,
+        'energy': round(energy, 5),
+        'release_g': round(max([r for _t, r in release] or [0.]), 3),
+        'tilt_deg': _round(angle_deg(
+            mean_vector(samples, times['quiet'], times['up']),
+            mean_vector(samples, times['top'] + settle, times['down'])), 3),
+    }
+
+
+def _round(value, digits):
+    return None if value is None else round(value, digits)
+
+
+def median(values):
+    values = sorted(v for v in values if v is not None)
+    if not values:
+        return None
+    mid = len(values) // 2
+    if len(values) % 2:
+        return values[mid]
+    return (values[mid - 1] + values[mid]) / 2.
+
+
+def spread(values):
+    values = [v for v in values if v is not None]
+    return max(values) - min(values) if values else None

@@ -1,0 +1,443 @@
+# Positionspruefung und Testmessung im Dock (Vorstufe zum automatischen
+# Dock-Feintuning, siehe docs/dock-feintuning-analyse.md).
+#
+# POSITION_CHECK  homt X und Y neu und meldet, wie weit der Kopf neben der
+#                 angenommenen Position stand (Schrittverlust, falsches
+#                 Homing).
+# DOCK_MEASURE    legt das Tool ab, faehrt mit dem leeren Schlitten von unten
+#                 in das gedockte Tool bis zur Parkhoehe und wieder herunter.
+#                 Misst die Schalthoehe des Tap-Sensors und die Stoesse am
+#                 Beschleunigungssensor des Tools. Aendert keine Position.
+#
+# Copyright (C) 2026  HappyToolchanger
+# This file may be distributed under the terms of the GNU GPLv3 license.
+import json
+import logging
+import os
+import time
+
+from . import dock_tune_fit as fit
+from . import homing
+from . import offset as offset_mod
+from . import toolchanger as toolchanger_mod
+
+
+class DockTune:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.gcode = self.printer.lookup_object('gcode')
+        self.gcode_move = self.printer.load_object(config, 'gcode_move')
+        # Versatz, ab dem POSITION_CHECK einen Fehler meldet. Das Homing
+        # ohne Endschalter streut am 250er selbst um bis zu 0,2 mm.
+        self.max_shift = config.getfloat('max_shift', 0.3, above=0.)
+        self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
+                                          maxval=10.)
+        self.dock_speed = config.getfloat('dock_speed', 10., above=0.,
+                                          maxval=50.)
+        self.travel_speed = config.getfloat('travel_speed', 100., above=0.)
+        self.repeats = config.getint('repeats', 3, minval=1, maxval=10)
+        # Weiter daneben wird ein Tool schief angehoben und kann aus dem
+        # Dock fallen.
+        self.max_offset = config.getfloat('max_offset', 0.5, minval=0.,
+                                          maxval=1.)
+        self.data_dir = os.path.expanduser(
+            config.get('data_dir', '~/printer_data/logs'))
+        self.last_shift = None
+        self.results = {}
+        self._homing_moves = 0
+        self.printer.register_event_handler('homing:homing_move_end',
+                                            self._count_homing_move)
+        self.gcode.register_command(
+            'POSITION_CHECK', self.cmd_POSITION_CHECK,
+            desc=self.cmd_POSITION_CHECK_help)
+        self.gcode.register_command(
+            'DOCK_MEASURE', self.cmd_DOCK_MEASURE,
+            desc=self.cmd_DOCK_MEASURE_help)
+
+    def get_status(self, eventtime):
+        return {'last_shift': self.last_shift, 'results': self.results}
+
+    def _count_homing_move(self, hmove):
+        self._homing_moves += 1
+
+    # --- Helfer ---------------------------------------------------------
+
+    def _now(self):
+        return self.printer.get_reactor().monotonic()
+
+    def _move(self, x=None, y=None, z=None, speed=None):
+        # Wie die Dock-Kalibrierung in offset.py: rohe Schlittenkoordinaten,
+        # vorbei an Tool-Offsets, Babystep und Bettmesh.
+        toolhead = self.printer.lookup_object('toolhead')
+        toolhead.manual_move([x, y, z], speed or self.dock_speed)
+
+    def _check_ready(self, gcmd):
+        """Gemeinsame Bedingungen. Bewegt nichts."""
+        stats = self.printer.lookup_object('print_stats', None)
+        if stats is not None and stats.get_status(self._now())['state'] in (
+                'printing', 'paused'):
+            raise gcmd.error("Not during a print")
+        offset = self.printer.lookup_object('offset', None)
+        if offset is not None and getattr(offset, 'dock_state', None):
+            raise gcmd.error("Dock calibration is running - finish it or "
+                             "run DOCK_CALIBRATE_ABORT")
+        toolhead = self.printer.lookup_object('toolhead')
+        status = toolhead.get_status(self._now())
+        if any(a not in status['homed_axes'] for a in 'xyz'):
+            raise gcmd.error("Must home first")
+        qgl = self.printer.lookup_object('quad_gantry_level', None)
+        if qgl is not None and not qgl.get_status(self._now())['applied']:
+            raise gcmd.error("Run QUAD_GANTRY_LEVEL and G28 Z first - the "
+                             "dock height is only right with a level gantry")
+        toolhead.wait_moves()
+        pos = toolhead.get_position()
+        tc = self.printer.lookup_object('toolchanger')
+        zones = []
+        for tool in tc.tools.values():
+            try:
+                zones.append((float(tool.params['params_safe_y']),
+                              float(tool.params['params_park_z'])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        if fit.in_dock_zone(pos[1], pos[2], zones):
+            raise gcmd.error(
+                "The head is at Y%.1f Z%.1f, close to the docks - move it "
+                "back behind params_safe_y first" % (pos[1], pos[2]))
+
+    # --- Positionspruefung ----------------------------------------------
+
+    def _step_reference(self):
+        kin = self.printer.lookup_object('toolhead').get_kinematics()
+        return {s.get_name(): s.mcu_to_commanded_position(0)
+                for s in kin.get_steppers()}
+
+    def _check_position(self):
+        """X und Y neu homen, Rueckgabe (dx, dy) = angenommen - wirklich."""
+        toolhead = self.printer.lookup_object('toolhead')
+        kin = toolhead.get_kinematics()
+        # homing_override setzt den Babystep auf 0, hier geht es nur um X/Y
+        origin = self.gcode_move.get_status(self._now())['homing_origin']
+        toolhead.flush_step_generation()
+        before = self._step_reference()
+        self._homing_moves = 0
+        try:
+            self.gcode.run_script_from_command("G28 X Y")
+        finally:
+            self.gcode.run_script_from_command(
+                "SET_GCODE_OFFSET X=%.4f Y=%.4f Z=%.4f" % tuple(origin[:3]))
+        toolhead.wait_moves()
+        # homing_override kann das Homen auslassen und nur eine Meldung
+        # ausgeben. Ohne diese Pruefung hiesse das "Versatz 0, in Ordnung".
+        if self._homing_moves < 2:
+            raise self.printer.command_error(
+                "X and Y were not homed - see the console message above")
+        toolhead.flush_step_generation()
+        after = self._step_reference()
+        dx, dy = fit.position_error(before, after, kin.calc_position)
+        self.last_shift = {'x': round(dx, 3), 'y': round(dy, 3)}
+        return dx, dy
+
+    cmd_POSITION_CHECK_help = (
+        "Home X and Y again and report how far off the head was. "
+        "MAX=<mm> sets the limit for an error")
+
+    def cmd_POSITION_CHECK(self, gcmd):
+        limit = gcmd.get_float('MAX', self.max_shift, above=0.)
+        self._check_ready(gcmd)
+        self._run_position_check(gcmd, limit)
+
+    def _run_position_check(self, gcmd, limit):
+        dx, dy = self._check_position()
+        text = "Versatz X %+.3f mm, Y %+.3f mm" % (dx, dy)
+        if max(abs(dx), abs(dy)) > limit:
+            raise gcmd.error(
+                "POSITION_CHECK: %s. Der Kopf stand %s als angenommen. "
+                "X und Y sind jetzt neu gehomt, die Position stimmt wieder. "
+                "Vorher gemessene Werte pruefen."
+                % (text, fit.describe_error(dx, dy)))
+        gcmd.respond_info("POSITION_CHECK: %s, in Ordnung (Grenze %.2f mm)"
+                          % (text, limit))
+
+    # --- Testmessung im Dock --------------------------------------------
+
+    def _seated(self, tool_nr):
+        """Sieht der Tap-Sensor das Tool auf dem Schlitten?"""
+        return tool_nr in self._open_tools()
+
+    def _open_tools(self):
+        tpe = self.printer.lookup_object('tool_probe_endstop')
+        self.printer.lookup_object('toolhead').wait_moves()
+        reactor = self.printer.get_reactor()
+        reactor.pause(reactor.monotonic() + 0.3)
+        return sorted(p.tool for p in tpe._query_open_tools())
+
+    def _geometry(self, gcmd, tool):
+        try:
+            points = offset_mod.dock_path_points(
+                tool.params['params_pickup_path'])[0]
+            return {
+                'park': tuple(float(tool.params['params_park_' + a])
+                              for a in 'xyz'),
+                'safe_y': float(tool.params['params_safe_y']),
+                'approach': fit.split_pickup_path(points),
+            }
+        except KeyError as e:
+            raise gcmd.error("T%d has no %s" % (tool.tool_number, e))
+        except (TypeError, ValueError) as e:
+            raise gcmd.error("Dock path of T%d: %s" % (tool.tool_number, e))
+
+    def _line_up(self, geo, dx, dy):
+        """Leerer Schlitten vor das Dock, noch auf der Sicherheitslinie."""
+        x, y, z = geo['park']
+        first = geo['approach'][0]
+        self._move(y=geo['safe_y'], speed=self.travel_speed)
+        self._move(z=z + first[2], speed=self.travel_speed)
+        self._move(x=x + dx + first[0], speed=self.travel_speed)
+        self.printer.lookup_object('toolhead').wait_moves()
+
+    def _enter(self, geo, dx, dy):
+        """Von der Sicherheitslinie bis unter das Tool."""
+        x, y, z = geo['park']
+        first = geo['approach'][0]
+        self._move(y=y + dy + first[1], speed=self.travel_speed)
+        for p in geo['approach'][1:]:
+            self._move(x + dx + p[0], y + dy + p[1], z + p[2])
+        self.printer.lookup_object('toolhead').wait_moves()
+
+    def _leave(self, gcmd, tool_nr, geo, dx, dy):
+        """Absenken und raus. Haengt das Tool noch am Schlitten, bleibt er
+        stehen: herausfahren wuerde es gegen das Dock ziehen."""
+        x, y, z = geo['park']
+        low = geo['approach'][-1]
+        self._move(z=z + low[2])
+        if self._seated(tool_nr):
+            raise gcmd.error(
+                "T%d is still on the shuttle after lowering it. The head "
+                "stays where it is - check the dock by hand" % tool_nr)
+        for p in reversed(geo['approach'][:-1]):
+            self._move(x + dx + p[0], y + dy + p[1], z + p[2])
+        self._move(y=geo['safe_y'], speed=self.travel_speed)
+        self.printer.lookup_object('toolhead').wait_moves()
+
+    def _mesh_shift(self):
+        """Um so viel hebt ein geladenes Bettmesh die G0-Zuege im Dock.
+        Die Testmessung faehrt daran vorbei, ein Werkzeugwechsel nicht."""
+        mesh = self.printer.lookup_object('bed_mesh', None)
+        if mesh is None or getattr(mesh, 'z_mesh', None) is None:
+            return 0.
+        return float(getattr(mesh, 'fade_target', 0.) or 0.)
+
+    def _measure_trigger(self, tool_nr, geo):
+        """Hoehe relativ zur Parkposition, ab der der Tap-Sensor das Tool
+        als aufgesetzt meldet. None: schaltet bis zur Parkhoehe nicht."""
+        tpe = self.printer.lookup_object('tool_probe_endstop')
+        toolhead = self.printer.lookup_object('toolhead')
+        endstop = tpe.mcu_probe._get_endstop(
+            tpe.tool_probes[tool_nr].mcu_probe)
+        park_z = geo['park'][2]
+        target = list(toolhead.get_position())
+        target[2] = park_z
+        move = homing.HomingMove(self.printer, [(endstop, 'tap')])
+        try:
+            # Der Sensor ist im Dock betaetigt und wird frei, sobald das
+            # Tool sitzt, deshalb triggered=False
+            pos = move.homing_move(target, self.lift_speed, probe_pos=True,
+                                   triggered=False)
+        except self.printer.command_error as e:
+            if 'No trigger on' not in str(e):
+                raise
+            pos = None
+        self._move(z=park_z + geo['approach'][-1][2])
+        toolhead.wait_moves()
+        if pos is None:
+            return None
+        if move.check_no_movement() is not None:
+            raise self.printer.command_error(
+                "Tap sensor of T%d was already free below the tool" % tool_nr)
+        return pos[2] - park_z
+
+    def _measure_lift(self, tool_nr, geo, chip):
+        """Ein Hub bis zur Parkhoehe mit laufendem Beschleunigungssensor."""
+        toolhead = self.printer.lookup_object('toolhead')
+        park_z = geo['park'][2]
+        low = geo['approach'][-1][2]
+        times = {}
+        client = chip.start_internal_client()
+        try:
+            toolhead.dwell(0.2)
+            times['quiet'] = toolhead.get_last_move_time()
+            toolhead.dwell(0.4)
+            times['up'] = toolhead.get_last_move_time()
+            self._move(z=park_z, speed=self.lift_speed)
+            times['top'] = toolhead.get_last_move_time()
+            toolhead.dwell(0.5)
+            seated = self._seated(tool_nr)
+            times['down'] = toolhead.get_last_move_time()
+            self._move(z=park_z + low)
+            times['end'] = toolhead.get_last_move_time()
+            toolhead.dwell(0.2)
+            toolhead.wait_moves()
+        finally:
+            client.finish_measurements()
+        samples = [tuple(s) for s in client.get_samples()]
+        lift = {'seated': seated}
+        try:
+            lift.update(fit.analyse_lift(samples, times, low, 0.))
+        except ValueError as e:
+            raise self.printer.command_error("T%d: %s" % (tool_nr, e))
+        return lift, times, samples
+
+    def _write_line(self, path, data):
+        """Rohdaten zeilenweise, damit das Schreiben Klipper nicht lange
+        aufhaelt."""
+        try:
+            with open(path, 'a') as f:
+                f.write(json.dumps(data, separators=(',', ':')) + '\n')
+        except OSError as e:
+            logging.warning("dock_tune: %s", e)
+            self.gcode.respond_info("Rohdaten nicht gespeichert: %s" % e)
+        reactor = self.printer.get_reactor()
+        reactor.pause(reactor.monotonic() + 0.05)
+
+    cmd_DOCK_MEASURE_help = (
+        "Test measurement in the dock of one tool, changes nothing. "
+        "T=<n> [REPEATS=3] [X=0 Y=0 deliberate offset in mm]")
+
+    def cmd_DOCK_MEASURE(self, gcmd):
+        tool_nr = gcmd.get_int('T')
+        repeats = gcmd.get_int('REPEATS', self.repeats, minval=1, maxval=10)
+        dx = gcmd.get_float('X', 0., minval=-self.max_offset,
+                            maxval=self.max_offset)
+        dy = gcmd.get_float('Y', 0., minval=-self.max_offset,
+                            maxval=self.max_offset)
+        # Erst alles pruefen, was ohne Bewegung geht
+        tc = self.printer.lookup_object('toolchanger')
+        tpe = self.printer.lookup_object('tool_probe_endstop')
+        offset = self.printer.lookup_object('offset')
+        tool = tc.tools.get(tool_nr)
+        if tool is None or tool_nr not in tpe.tool_probes:
+            raise gcmd.error("T%d is not configured or has no tap sensor"
+                             % tool_nr)
+        geo = self._geometry(gcmd, tool)
+        chip_name = offset._tool_accel_chip(tool_nr)
+        if chip_name is None:
+            raise gcmd.error("T%d has no accelerometer" % tool_nr)
+        chip = self.printer.lookup_object(chip_name)
+        self._check_ready(gcmd)
+        mounted = tc.active_tool
+        if tc.status != toolchanger_mod.STATUS_READY or mounted is None:
+            raise gcmd.error("No active tool - mount one and run "
+                             "INITIALIZE_TOOLCHANGER first")
+        found = self._open_tools()
+        if found != [mounted.tool_number]:
+            raise gcmd.error(
+                "T%d is active, but the tap sensors see %s on the head - "
+                "nothing was moved" % (mounted.tool_number, found or 'none'))
+
+        offset._stop_crash_detection()
+        self._run_position_check(gcmd, self.max_shift)
+        # G28 kann den Toolchanger neu initialisieren, das Tool bleibt
+        gcmd.respond_info("DOCK_MEASURE: T%d ablegen, dann T%d messen"
+                          % (mounted.tool_number, tool_nr))
+        tc.select_tool(gcmd, None, '')
+        found = self._open_tools()
+        if found:
+            raise gcmd.error("The shuttle should be empty, but the tap "
+                             "sensors see %s - stopped" % found)
+
+        path = os.path.join(self.data_dir, "dock_measure_T%d_%s.jsonl" % (
+            tool_nr, time.strftime("%Y%m%d_%H%M%S")))
+        head = {'tool': tool_nr, 'offset': [dx, dy], 'park': geo['park'],
+                'chip': chip_name, 'lift_speed': self.lift_speed,
+                'position_check': self.last_shift}
+        self._write_line(path, head)
+        # Der hohe Z-Strom aus before_change_gcode gilt noch: erst
+        # after_change_gcode beim Aufnehmen nimmt ihn zurueck.
+        triggers, lifts = [], []
+        in_dock = False
+        failure = None
+        try:
+            self._line_up(geo, dx, dy)
+            in_dock = True
+            self._enter(geo, dx, dy)
+            for _i in range(repeats):
+                triggers.append(self._measure_trigger(tool_nr, geo))
+            for _i in range(repeats):
+                lift, times, samples = self._measure_lift(tool_nr, geo, chip)
+                lifts.append(lift)
+                self._write_line(path, {
+                    'result': lift, 'times': times,
+                    'samples': [[round(s[0], 5)] + [round(v) for v in s[1:4]]
+                                for s in samples]})
+        except Exception as e:
+            # Auch ein Programmfehler darf den Schlitten nicht im Dock
+            # stehen lassen: Klipper schaltet dann die Motoren ab.
+            logging.exception("dock_tune: DOCK_MEASURE T%d", tool_nr)
+            if self.printer.is_shutdown():
+                raise
+            failure = str(e) or repr(e)
+        try:
+            if in_dock:
+                self._leave(gcmd, tool_nr, geo, dx, dy)
+            self.gcode_move.reset_last_position()
+            tc.select_tool(gcmd, mounted, '')
+        except self.printer.command_error as e:
+            if failure is not None:
+                raise gcmd.error("%s | before that: %s" % (e, failure))
+            raise
+        if failure is not None:
+            raise gcmd.error("DOCK_MEASURE T%d stopped: %s"
+                             % (tool_nr, failure))
+        self._write_line(path, {'triggers': triggers})
+        self._report(gcmd, tool_nr, dx, dy, triggers, lifts, path)
+
+    def _report(self, gcmd, tool_nr, dx, dy, triggers, lifts, path):
+        def med(key):
+            return fit.median([lift[key] for lift in lifts])
+
+        def num(value, fmt):
+            return '-' if value is None else fmt % value
+        trigger = fit.median(triggers)
+        result = {
+            'offset': [dx, dy],
+            'trigger_z': trigger,
+            'trigger_spread': fit.spread(triggers),
+            'trigger_missed': triggers.count(None),
+            'seated': sum(1 for lift in lifts if lift['seated']),
+            'repeats': len(lifts),
+            'file': os.path.basename(path),
+        }
+        for key in ('noise_g', 'peak_g', 'peak_z', 'contact_z', 'energy',
+                    'release_g', 'tilt_deg'):
+            result[key] = med(key)
+        # Neues dict: get_status darf ein schon gemeldetes nicht aendern
+        self.results = dict(self.results, **{str(tool_nr): result})
+        lines = [
+            "=== DOCK_MEASURE T%d, Versatz X %+.2f Y %+.2f ===" % (
+                tool_nr, dx, dy),
+            "Tap-Sensor schaltet %s mm unter der Parkhoehe (Streuung %s mm, "
+            "%d von %d ohne Signal)" % (
+                num(None if trigger is None else -trigger, '%.3f'),
+                num(result['trigger_spread'], '%.3f'),
+                result['trigger_missed'], len(triggers)),
+            "Tool sitzt oben: %d von %d Hueben" % (
+                result['seated'], len(lifts)),
+        ]
+        for i, lift in enumerate(lifts):
+            lines.append(
+                "Hub %d: Stoss %.2f g bei Z %+.2f, erster Kontakt %s, "
+                "Energie %.4f, Neigung %s Grad, Rauschen %.3f g" % (
+                    i + 1, lift['peak_g'], lift['peak_z'],
+                    num(lift['contact_z'], 'Z %+.2f'), lift['energy'],
+                    num(lift['tilt_deg'], '%.2f'), lift['noise_g']))
+        shift = self._mesh_shift()
+        if abs(shift) >= 0.01:
+            lines.append(
+                "Hinweis: Das geladene Bettmesh verschiebt beim normalen "
+                "Wechsel die Dockhoehe um %+.3f mm, hier nicht." % shift)
+        lines.append("Rohdaten: %s. Keine Position geaendert." % path)
+        gcmd.respond_info('\n'.join(lines))
+
+
+def load_config(config):
+    return DockTune(config)
