@@ -262,3 +262,12 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   | T2 | 348,85 | −9,00 | 0,12 g | 1,611 mm |
   | T4 | 349,30 | −8,50 | 0,12 g | 1,613 mm |
   | T5 | 348,05 | −8,50 | 0,08 g, leichte Berührung am Ende | 1,648 mm |
+- 13 echte Werkzeugwechsel in normaler Geschwindigkeit mit diesen Werten, ohne
+  Heizung und ohne Fehler. Die Werte stehen seit dem 23.12.2026 fest in den
+  Dateien von T1, T2, T4 und T5. T3 hat noch die alten (Beschleunigungssensor
+  defekt).
+- Test des Homings auf Z 100: `DOCK_PREPARE` lief durch, `POSITION_CHECK` senkte
+  von Z 350 auf Z 100 ab. Beim Homen danach schaltete die Hauptplatine mit
+  "Timer too close" ab. Vermutlich war der Rechner überlastet (Last 4,9 bei vier
+  Kernen, KlipperScreen lief doppelt, dazu dauernde Positionsabfragen). Der Test
+  von `POSITION_CHECK` steht damit noch aus.
