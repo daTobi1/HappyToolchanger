@@ -67,6 +67,8 @@ class Sim:
         self.stuck = False
         self.carried = False          # Tool haengt am leeren Schlitten
         self.free_z = 0.              # darunter stoesst es beim Herausziehen
+        self.best = None              # wahre Mitte (x, y) fuer DOCK_XY
+        self.steep = 4.
         self.blocked = []             # (y, z), an denen es anstiess
         self.contact_below = 3.
         self.pins_below = 9.          # so weit ragen die Pins herunter
@@ -224,7 +226,12 @@ class Sim:
                 hit = t
             knock = 0.
             if hit is not None and t < hit + 0.02:
-                knock = 1.5 * fit.FREEFALL * math.sin((t - hit) * 2500.)
+                size = 1.5
+                if self.best:
+                    size = 0.45 + self.steep * ((a[0] - PARK[1][0] - self.best[0])**2
+                                        + (a[1] - PARK[1][1]
+                                           - self.best[1])**2)
+                knock = size * fit.FREEFALL * math.sin((t - hit) * 2500.)
             y = a[1] + (b[1] - a[1]) * f
             if (a[1] != b[1] and y < PARK[1][1] + 6.
                     and z > PARK[1][2] - self.pins_below):
@@ -614,6 +621,57 @@ check("Sensorausfall beim Herausziehen: zurueck, absenken, altes Tool",
       err and "accelerometer" in err and sim.on_head == 0
       and not sim.carried and sim.events[-1] == ('select', 'T0', SAFE_Y),
       err)
+
+# --- DOCK_XY --------------------------------------------------------------
+centre, _q = fit.find_centre({x: [2. * (x - 0.1)**2 + 0.01] * 2
+                              for x in (-.4, -.2, 0., .2, .4)})
+check("Scheitel der Parabel gefunden", abs(centre - 0.1) < 1e-6, centre)
+for name, pts in (
+        ("flach", {x: [0.01, 0.0102] for x in (-.4, -.2, 0., .2, .4)}),
+        ("umgekehrt", {x: [1. - x * x] * 2 for x in (-.4, -.2, 0., .2, .4)}),
+        ("nur steigend", {x: [x + 1.] * 2 for x in (-.4, -.2, 0., .2, .4)}),
+        ("Mitte ausserhalb", {x: [(x - 1.)**2] * 2
+                              for x in (-.4, -.2, 0., .2, .4)}),
+        ("eine Seite fehlt", {x: [x * x] * 2 for x in (0., .1, .2, .4)})):
+    try:
+        fit.find_centre(pts)
+        check("Keine Mitte: " + name, False)
+    except ValueError:
+        check("Keine Mitte: " + name, True)
+sim, obj, tmp = setup()
+sim.best = (0.12, -0.08)
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
+xy = obj.results.get('1', {}).get('xy', {})
+check("DOCK_XY findet die Mitte in X und Y",
+      err is None and abs(xy['x']['centre'] - 0.12) < 0.05
+      and abs(xy['y']['centre'] + 0.08) < 0.05, (err, xy))
+check("Seitlich im Dock nur ganz unten",
+      all(m[2][2] <= PARK[1][2] - 10. + 1e-9 for m in moves(sim)
+          if m[2][1] < 60 and (abs(m[2][0] - m[3][0]) > 1e-9
+                               or abs(m[2][1] - m[3][1]) > 1e-9)))
+check("Nie weiter als 0,4 mm daneben",
+      all(abs(m[3][0] - PARK[1][0]) <= 0.4 + 1e-9 for m in moves(sim)
+          if m[3][1] < 60))
+check("Altes Tool wieder montiert, nichts gespeichert",
+      sim.on_head == 0 and sim.tc.tools[1].params['params_park_x']
+      == PARK[1][0])
+sim, obj, tmp = setup()
+sim.best = (-0.5, 0.)
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
+xy = obj.results.get('1', {}).get('xy', {})
+check("Mitte ausserhalb: X ohne Vorschlag statt eines falschen",
+      err is None and xy['x']['centre'] is None
+      and "edge" in xy['x']['reason'], (err, xy))
+sim, obj, tmp = setup()
+sim.best, sim.steep = (-0.3, 0.), 12.
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
+xy = obj.results.get('1', {}).get('xy', {})
+check("Raue Seite: nicht weiter hinaus",
+      err is None and max(p['offset'] for p in xy['x']['points']) == 0.2,
+      (err, xy))
+sim, obj, tmp = setup()
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1, RANGE=0.6))
+check("RANGE ueber 0,5 mm abgelehnt", err and not sim.log, err)
 
 # --- Fehler im Dock -------------------------------------------------------
 for name, change in (

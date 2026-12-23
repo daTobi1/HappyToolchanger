@@ -13,6 +13,8 @@
 # DOCK_RELEASE    prueft, ob das Tool auch mit tieferer Parkhoehe frei aus dem
 #                 Dock kommt: schrittweise tiefer, jeweils langsam heraus und
 #                 wieder hinein. Kehrt um, sobald es anstoesst.
+# DOCK_XY         hebt das gedockte Tool leicht versetzt an und sucht die
+#                 Mitte, an der die Pins am ruhigsten einrutschen.
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -77,6 +79,8 @@ class DockTune:
         self.gcode.register_command(
             'DOCK_RELEASE', self.cmd_DOCK_RELEASE,
             desc=self.cmd_DOCK_RELEASE_help)
+        self.gcode.register_command(
+            'DOCK_XY', self.cmd_DOCK_XY, desc=self.cmd_DOCK_XY_help)
 
     def get_status(self, eventtime):
         return {'last_shift': self.last_shift, 'results': self.results}
@@ -464,6 +468,105 @@ class DockTune:
             ", Ziel war %.2f mm" % result['target']))
         lines.append("Rohdaten: %s" % path)
         gcmd.respond_info('\n'.join(lines))
+
+    cmd_DOCK_XY_help = (
+        "Lift a docked tool with small X/Y offsets and look for the position "
+        "where the pins slide in most quietly. Saves nothing. T=<n> "
+        "[RANGE=0.4] [STEP=0.2] [REPEATS=2]")
+
+    def cmd_DOCK_XY(self, gcmd):
+        tool_nr = gcmd.get_int('T')
+        reach = gcmd.get_float('RANGE', 0.4, minval=0.1,
+                               maxval=self.max_offset)
+        step = gcmd.get_float('STEP', 0.2, minval=0.05, maxval=0.25)
+        if step * 2. > reach + 1e-6:
+            raise gcmd.error("RANGE must be at least twice STEP")
+        repeats = gcmd.get_int('REPEATS', 2, minval=2, maxval=5)
+        axes = {}
+        centre = [0., 0.]
+
+        def work(geo, chip, path):
+            x, y, _z = geo['park']
+            try:
+                for i, name in enumerate('xy'):
+                    axes[name] = self._scan_axis(
+                        tool_nr, geo, chip, path, i, centre, reach, step,
+                        repeats)
+                    if axes[name]['centre'] is not None:
+                        centre[i] = axes[name]['centre']
+            finally:
+                # Seitlich nur unter dem Tool, dort sind die Pins frei
+                self._move(z=geo['park'][2] + geo['approach'][-1][2])
+                self._move(x, y)
+        geo, _entry, path = self._with_docked_tool(
+            gcmd, tool_nr, 0., 0., 0., True, work)
+        old = dict(self.results.get(str(tool_nr), {}), xy=axes)
+        self.results = dict(self.results, **{str(tool_nr): old})
+        lines = ["=== DOCK_XY T%d: Vorschlag, nichts gespeichert ===" % (
+            tool_nr,)]
+        for i, name in enumerate('xy'):
+            axis = axes[name]
+            lines.append("%s: " % name.upper() + ', '.join(
+                "%+.2f mm %.4f" % (p['offset'], p['energy'])
+                for p in axis['points']) + " (Energie, kleiner = ruhiger)")
+            if axis['centre'] is None:
+                lines.append("%s: kein Vorschlag, %s" % (name.upper(),
+                                                         axis['reason']))
+            else:
+                lines.append("%s: Mitte bei %+.2f mm, params_park_%s %.2f "
+                             "statt %.2f" % (
+                                 name.upper(), axis['centre'], name,
+                                 geo['park'][i] + axis['centre'],
+                                 geo['park'][i]))
+        lines.append("Rohdaten: %s" % path)
+        gcmd.respond_info('\n'.join(lines))
+
+    def _scan_axis(self, tool_nr, geo, chip, path, index, centre, reach,
+                   step, repeats):
+        """Eine Achse von der Mitte nach aussen. Eine Seite endet, sobald es
+        dort deutlich rauer wird oder das Tool nicht mehr sitzt."""
+        x, y, _z = geo['park']
+        values, points = {}, []
+
+        def lift_at(offset):
+            pos = [x + centre[0], y + centre[1]]
+            pos[index] = (x, y)[index] + offset
+            self._move(pos[0], pos[1])
+            lifts = []
+            for _i in range(repeats):
+                lift, times, samples = self._measure_lift(tool_nr, geo, chip)
+                lift['offset'] = [round(pos[0] - x, 3), round(pos[1] - y, 3)]
+                self._write_samples(path, 'xy', lift, times, samples)
+                lifts.append(lift)
+                if not lift['seated']:
+                    break
+            seated = all(lift['seated'] for lift in lifts)
+            points.append({
+                'offset': offset, 'seated': seated,
+                'energy': fit.median([lift['energy'] for lift in lifts]),
+                'peak_g': max(lift['peak_g'] for lift in lifts),
+                'tilt_deg': fit.median([lift['tilt_deg'] for lift in lifts])})
+            if seated:
+                values[offset] = [lift['energy'] for lift in lifts]
+            return points[-1]
+        middle = lift_at(0.)
+        if not middle['seated']:
+            raise self.printer.command_error(
+                "T%d does not seat at its current position" % tool_nr)
+        limit = max(1., 2. * middle['peak_g'])
+        for side in (1., -1.):
+            for offset in fit.scan_offsets(reach, step):
+                point = lift_at(side * offset)
+                if not point['seated'] or point['peak_g'] > limit:
+                    break
+        points.sort(key=lambda p: p['offset'])
+        result = {'points': points, 'centre': None, 'reason': None}
+        try:
+            found, quality = fit.find_centre(values)
+            result.update(centre=round(found, 2), quality=round(quality, 3))
+        except ValueError as e:
+            result['reason'] = str(e)
+        return result
 
     def _release_test(self, gcmd, tool_nr, geo, chip, wanted, step, wait,
                       path):

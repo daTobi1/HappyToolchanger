@@ -9,6 +9,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
+| `DOCK_XY T=<n> [RANGE=0.4] [STEP=0.2] [REPEATS=2]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins am ruhigsten einrutschen. Speichert nichts. |
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
@@ -97,6 +98,21 @@ Gezogen wird nur in kleinen Schritten, weil der Sensor erst nach jedem Schritt
 ausgewertet wird. Ein leichtes Streifen unter diesen Schwellen fällt nicht auf,
 deshalb gehört beim ersten Mal jemand daneben.
 
+## Wie DOCK_XY sucht
+
+1. Zuerst X, dann Y auf der gefundenen Mitte von X. Je Achse geht es von der
+   bisherigen Position in `STEP` nach außen bis `RANGE` (höchstens 0,5 mm), an
+   jeder Stelle `REPEATS` Hübe. Verschoben wird nur ganz unten.
+2. Eine Seite endet früher, wenn der Stoß doppelt so stark wird wie in der
+   Mitte (mindestens 1 g) oder das Tool nicht mehr sitzt.
+3. Aus der Stoßenergie wird eine Parabel gerechnet, ihr Scheitel ist der
+   Vorschlag. Keinen gibt es, wenn der Versatz das Signal kaum stärker ändert
+   als eine Wiederholung, die Kurve nicht passt oder die ruhigste Stelle am
+   Rand liegt.
+
+Vor dem Übernehmen den Lauf wiederholen: Am 350er weicht das Homen in Y manchmal
+um 0,11 bis 0,16 mm ab, ein Vorschlag in dieser Größe kann daher kommen.
+
 ## Verhalten bei Fehlern
 
 - Vor der ersten Bewegung wird geprüft: kein Druck, alles gehomt, Gantry
@@ -175,4 +191,7 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   dreimal nichts. Was der Schlitten streift, ist nicht bekannt.
 - Der zweite Lauf brach beim Tasten mit „Communication timeout during homing“
   ab. Der Schlitten fuhr selbst heraus und nahm T0 wieder auf.
-- Nächster Versuch: 349 mm mit 8,5 mm Einfahrtiefe (Z 340,5), nur für T0.
+- 349 mm mit 8,5 mm Einfahrtiefe (Z 340,5), nur für T0: kein Kontakt beim
+  Einfahren (höchstens 0,03 g), Tap-Sensor 1,646 mm unter der Parkhöhe
+  (Streuung 0,003 mm), T0 saß dreimal, Ablegen und Aufnehmen ohne Fehler. Diese
+  Werte sind zum Eintragen freigegeben.
