@@ -97,6 +97,11 @@ etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
    die über `[include ...]` wirklich geladen werden. Die alte Datei liegt in
    `backups/dock_tune-<Zeit>/` im Config-Ordner. Ein Neustart ist nicht nötig.
 
+Während des Laufs steht in der Konsole und auf dem Display, welches Tool und
+welcher Schritt gerade läuft und wie lange es höchstens noch dauert, zum Beispiel
+`Dock T1 2/5 S3/5 ~25min`. Passt ein Tool schon, entfallen Schritte, und es geht
+schneller.
+
 Klappt ein Schritt nicht, gelten für dieses Tool wieder die alten Werte, und bei
 `T=ALL` geht es mit dem nächsten weiter. Bei einem echten Fehler (Tool hängt am
 Schlitten, Sensor meldet etwas Unerwartetes) bricht der ganze Lauf ab. `SAVE=0`

@@ -60,6 +60,7 @@ class DockTune:
         # DOCK_AUTO stellt auch X ein, ueber den seitlichen Schub
         self.auto_x = int(config.getint('auto_x', 0, minval=0, maxval=1))
         self._entry = None
+        self._auto_state = {}
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
         self.dock_speed = config.getfloat('dock_speed', 10., above=0.,
@@ -508,6 +509,44 @@ class DockTune:
         "tool's config file. T=<n> or T=ALL [SAVE=1] [X=<0|1>: also centre "
         "X by the side push]. The bed must be empty")
 
+    # Schritte je Tool und ihre Dauer in Minuten, bis der Lauf eigene
+    # Zeiten gemessen hat
+    AUTO_STEPS = (('measure', "messen", 2.5),
+                  ('check', "neue Werte pruefen, Tool herausziehen", 5.),
+                  ('x', "X abtasten", 6.),
+                  ('verify', "Kontrollmessung", 2.5),
+                  ('change', "echter Wechsel", 1.))
+
+    def _auto_step(self, gcmd, nr, key):
+        """Fortschritt in Konsole und Display: Tool, Schritt, Restzeit.
+        key None schliesst den Lauf ab."""
+        state = self._auto_state
+        now = self._now()
+        if state.get('key'):
+            # Gemessene Dauer ersetzt die Schaetzung fuer die naechsten Tools
+            state['minutes'][state['key']] = (now - state['since']) / 60.
+        state.update(key=key, since=now)
+        show = self.printer.lookup_object('display_status', None) is not None
+        if key is None:
+            if show:
+                self.gcode.run_script_from_command("M117")
+            return
+        steps = [s for s in self.AUTO_STEPS if s[0] != 'x' or state['x']]
+        pos = [s[0] for s in steps].index(key)
+        per_tool = sum(state['minutes'][s[0]] for s in steps)
+        left = (sum(state['minutes'][s[0]] for s in steps[pos:])
+                + per_tool * (state['tools'] - state['index'] - 1))
+        gcmd.respond_info(
+            "DOCK_AUTO T%d (Tool %d von %d), Schritt %d von %d: %s. Noch "
+            "hoechstens etwa %d min" % (
+                nr, state['index'] + 1, state['tools'], pos + 1, len(steps),
+                steps[pos][1], int(left + 0.999)))
+        if show:
+            self.gcode.run_script_from_command(
+                "M117 Dock T%d %d/%d S%d/%d ~%dmin" % (
+                    nr, state['index'] + 1, state['tools'], pos + 1,
+                    len(steps), int(left + 0.999)))
+
     AUTO_KEYS = ('params_park_x', 'params_park_y', 'params_park_z',
                  'params_dropoff_path', 'params_pickup_path')
 
@@ -541,11 +580,17 @@ class DockTune:
                 qgl is not None
                 and not qgl.get_status(self._now())['applied'])):
             self._prepare(gcmd)
-        for nr in numbers:
-            gcmd.respond_info("=== DOCK_AUTO T%d ===" % nr)
-            text = self._auto_tool(gcmd, nr, save, with_x)
-            lines.append("T%d: %s" % (nr, text))
-            gcmd.respond_info(lines[-1])
+        self._auto_state = {
+            'tools': len(numbers), 'index': 0, 'x': with_x,
+            'minutes': {s[0]: s[2] for s in self.AUTO_STEPS}}
+        try:
+            for index, nr in enumerate(numbers):
+                self._auto_state['index'] = index
+                text = self._auto_tool(gcmd, nr, save, with_x)
+                lines.append("T%d: %s" % (nr, text))
+                gcmd.respond_info(lines[-1])
+        finally:
+            self._auto_step(gcmd, None, None)
         gcmd.respond_info("=== DOCK_AUTO fertig ===\n" + '\n'.join(lines))
 
     def _auto_tool(self, gcmd, nr, save, with_x):
@@ -568,12 +613,15 @@ class DockTune:
                         "speichern (%s)" % e)
         done = False
         try:
+            self._auto_step(gcmd, nr, 'measure')
             new, parts = self._auto_find(gcmd, nr, tool, old)
             if with_x:
+                self._auto_step(gcmd, nr, 'x')
                 self._auto_x(gcmd, nr, tool, new, parts)
             if new == old:
                 done = True
                 return ', '.join(["passt schon, nichts geaendert"] + parts)
+            self._auto_step(gcmd, nr, 'verify')
             self._auto_verify(gcmd, nr, tool, tc)
             done = True
         except _AutoFailed as e:
@@ -657,6 +705,7 @@ class DockTune:
                     "die Hoehe passt, der Schlitten beruehrt beim Einfahren "
                     "aber etwas (%.1f mm vor dem Dock)" % entry['contact_y'])
             return dict(old), []
+        self._auto_step(gcmd, nr, 'check')
         # Vom Dock weg zeigt der Einfahrweg
         away = 1. if geo['approach'][0][1] >= 0. else -1.
         shift = self.auto_y_step if knock else 0.
@@ -719,6 +768,7 @@ class DockTune:
         mounted = tc.active_tool
         if mounted is not tool:
             # _measure hat das Tool nur angehoben, noch nicht gewechselt
+            self._auto_step(gcmd, nr, 'change')
             tc.select_tool(gcmd, tool, '')
             found = self._open_tools()
             if found != [nr]:

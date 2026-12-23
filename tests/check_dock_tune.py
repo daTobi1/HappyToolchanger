@@ -811,11 +811,18 @@ check("DOCK_AUTO: neue Hoehe, Y und Tiefe gelten",
       and params['params_pickup_path'][0]['z'] == -8.5,
       (err, params, sim.out[-1]))
 check("DOCK_AUTO: in die Datei des Tools geschrieben, mit Sicherung",
-      "params_park_x: 74.00" in saved and "params_park_y: -8.70" in saved and "params_park_z: 348.9" in saved
+      "params_park_x: 74.00" in saved and "params_park_y: -8.70" in saved
+      and "params_park_z: 348.9" in saved
       and "params_dropoff_path: [" in saved and "[fan x]\nparams_park_z: 7"
       in saved and len(glob.glob(os.path.join(
           os.path.dirname(cfg), '..', 'backups', 'dock_tune-*', 'T1.cfg')))
       == 1, saved)
+steps = [o for o in sim.out
+         if o.startswith("DOCK_AUTO T1 (Tool 1 von 1)")]
+check("DOCK_AUTO meldet Schritt und Restzeit",
+      len(steps) == 4 and "Schritt 1 von 4: messen" in steps[0]
+      and "Noch hoechstens etwa 11 min" in steps[0]
+      and "Schritt 4 von 4" in steps[-1], steps)
 check("DOCK_AUTO: echter Wechsel mit dem Tool, altes wieder montiert",
       ('select', 'T1', SAFE_Y) in sim.events and sim.on_head == 0,
       sim.events)
