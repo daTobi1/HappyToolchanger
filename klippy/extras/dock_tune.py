@@ -61,6 +61,7 @@ class DockTune:
         self.auto_x = int(config.getint('auto_x', 0, minval=0, maxval=1))
         self._entry = None
         self._auto_state = {}
+        self._session = False
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
         self.dock_speed = config.getfloat('dock_speed', 10., above=0.,
@@ -198,8 +199,10 @@ class DockTune:
         self.gcode.run_script_from_command("G28")
         if self.printer.lookup_object('quad_gantry_level', None) is not None:
             self.gcode.run_script_from_command("QUAD_GANTRY_LEVEL")
-            # Alle Achsen: nach dem Leveln lag Y am 350er um 0,11 bis
-            # 0,16 mm anders als beim Homen davor, ohne Leveln um 0,01 mm.
+            # Alle Achsen, damit X/Y und Z vom gelevelten Portal stammen.
+            # (Der Y-Sprung von 0,11 bis 0,16 mm am 350er kam nicht vom
+            # Leveln: Y landete je nach X-Position beim Start anders. Seit
+            # 23.12.2026 homt homing.cfg deshalb zweimal.)
             self._lower_for_homing()
             self.gcode.run_script_from_command("G28")
 
@@ -514,11 +517,11 @@ class DockTune:
 
     # Schritte je Tool und ihre Dauer in Minuten, bis der Lauf eigene
     # Zeiten gemessen hat
-    AUTO_STEPS = (('measure', "messen", 2.5),
-                  ('check', "neue Werte pruefen, Tool herausziehen", 5.),
-                  ('x', "X abtasten", 6.),
-                  ('verify', "Kontrollmessung", 2.5),
-                  ('change', "echter Wechsel", 1.))
+    AUTO_STEPS = (('measure', "messen", 1.5),
+                  ('check', "neue Werte pruefen, Tool herausziehen", 4.),
+                  ('x', "X abtasten", 5.),
+                  ('verify', "Kontrollmessung", 1.5),
+                  ('change', "echter Wechsel und Positionspruefung", 1.5))
 
     def _auto_step(self, gcmd, nr, key):
         """Fortschritt in Konsole und Display: Tool, Schritt, Restzeit.
@@ -576,6 +579,19 @@ class DockTune:
             except ValueError:
                 raise gcmd.error("T must be a tool number or ALL")
         self._check_idle(gcmd)
+        for nr in list(numbers) if save else []:
+            # Vor der ersten Bewegung: laesst sich nachher speichern?
+            try:
+                if nr in tc.tools:
+                    self._auto_file(tc.tools[nr])
+            except (OSError, ValueError) as e:
+                numbers.remove(nr)
+                lines.append("T%d: nicht gemessen, die Werte liessen sich "
+                             "nicht speichern (%s)" % (nr, e))
+        if not numbers:
+            gcmd.respond_info("=== DOCK_AUTO: nichts zu tun ===\n"
+                              + '\n'.join(lines))
+            return
         status = self.printer.lookup_object('toolhead').get_status(
             self._now())
         qgl = self.printer.lookup_object('quad_gantry_level', None)
@@ -586,14 +602,35 @@ class DockTune:
         self._auto_state = {
             'tools': len(numbers), 'index': 0, 'x': with_x,
             'minutes': {s[0]: s[2] for s in self.AUTO_STEPS}}
+        # Einmal pruefen und ablegen statt vor jeder Messung: der Schlitten
+        # bleibt leer, bis alle Tools durch sind. Gehomt wird nur mit einem
+        # Tool auf dem Schlitten, sonst verweigert es der Toolchanger.
+        self._check_ready(gcmd)
+        mounted = self._mounted_tool(gcmd, tc)
+        offset._stop_crash_detection()
+        self._run_position_check(gcmd, self.max_shift)
+        tc.select_tool(gcmd, None, '')
+        self._session = True
+        finished = False
         try:
             for index, nr in enumerate(numbers):
                 self._auto_state['index'] = index
                 text = self._auto_tool(gcmd, nr, save, with_x)
                 lines.append("T%d: %s" % (nr, text))
                 gcmd.respond_info(lines[-1])
+            finished = True
         finally:
+            self._session = False
             self._auto_step(gcmd, None, None)
+            if not self.printer.is_shutdown():
+                try:
+                    if not self._open_tools():
+                        tc.select_tool(gcmd, mounted, '')
+                except self.printer.command_error:
+                    # Der eigentliche Fehler soll sichtbar bleiben
+                    if finished:
+                        raise
+        self._run_position_check(gcmd, self.max_shift)
         gcmd.respond_info("=== DOCK_AUTO fertig ===\n" + '\n'.join(lines))
 
     def _auto_tool(self, gcmd, nr, save, with_x):
@@ -607,13 +644,6 @@ class DockTune:
         if len(old) != len(self.AUTO_KEYS):
             raise gcmd.error("T%d lacks one of %s" % (
                 nr, ', '.join(self.AUTO_KEYS)))
-        if save:
-            # Vor der ersten Bewegung: laesst sich nachher speichern?
-            try:
-                self._auto_file(tool)
-            except (OSError, ValueError) as e:
-                return ("nicht gemessen, die Werte liessen sich nicht "
-                        "speichern (%s)" % e)
         done = False
         try:
             self._auto_step(gcmd, nr, 'measure')
@@ -768,20 +798,21 @@ class DockTune:
             raise _AutoFailed(
                 "der Tap-Sensor schaltet mit den neuen Werten %.2f mm unter "
                 "der Parkhoehe statt %.1f mm" % (-trigger, self.seat_margin))
-        mounted = tc.active_tool
-        if mounted is not tool:
-            # _measure hat das Tool nur angehoben, noch nicht gewechselt
-            self._auto_step(gcmd, nr, 'change')
-            tc.select_tool(gcmd, tool, '')
-            found = self._open_tools()
-            if found != [nr]:
-                raise gcmd.error("After picking up T%d the tap sensors see "
-                                 "%s - stopped" % (nr, found or 'none'))
-            tc.select_tool(gcmd, mounted, '')
-            found = self._open_tools()
-            if found != [mounted.tool_number]:
-                raise gcmd.error("After dropping T%d the tap sensors see %s "
-                                 "- stopped" % (nr, found or 'none'))
+        # _measure hat das Tool nur angehoben, noch nicht gewechselt
+        self._auto_step(gcmd, nr, 'change')
+        tc.select_tool(gcmd, tool, '')
+        found = self._open_tools()
+        if found != [nr]:
+            raise gcmd.error("After picking up T%d the tap sensors see "
+                             "%s - stopped" % (nr, found or 'none'))
+        # Schrittverlust waehrend der Messungen? Dann gilt nichts davon.
+        # Erst jetzt, weil nur mit einem Tool gehomt werden kann.
+        self._run_position_check(gcmd, self.max_shift)
+        tc.select_tool(gcmd, None, '')
+        found = self._open_tools()
+        if found:
+            raise gcmd.error("After dropping T%d the tap sensors see %s "
+                             "- stopped" % (nr, found))
 
     def _auto_file(self, tool):
         """(Config-Ordner, Datei mit dem Abschnitt des Tools, ihr Text)"""
@@ -1164,18 +1195,18 @@ class DockTune:
             raise gcmd.error("T%d has no accelerometer" % tool_nr)
         chip = self.printer.lookup_object(chip_name)
         self._check_ready(gcmd)
-        mounted = tc.active_tool
-        if tc.status != toolchanger_mod.STATUS_READY or mounted is None:
-            raise gcmd.error("No active tool - mount one and run "
-                             "INITIALIZE_TOOLCHANGER first")
-        found = self._open_tools()
-        if found != [mounted.tool_number]:
-            raise gcmd.error(
-                "T%d is active, but the tap sensors see %s on the head - "
-                "nothing was moved" % (mounted.tool_number, found or 'none'))
-
-        offset._stop_crash_detection()
-        self._run_position_check(gcmd, self.max_shift)
+        if self._session:
+            # DOCK_AUTO hat das Tool schon abgelegt und die Position
+            # geprueft: nicht vor jeder Messung neu homen und wechseln
+            mounted = None
+            found = self._open_tools()
+            if found:
+                raise gcmd.error("The shuttle should be empty, but the tap "
+                                 "sensors see %s - stopped" % found)
+        else:
+            mounted = self._mounted_tool(gcmd, tc)
+            offset._stop_crash_detection()
+            self._run_position_check(gcmd, self.max_shift)
         # Nur das gemessene Tool: ein anderes montiertes hat seine eigene
         # Parkhoehe, dort waere dieselbe Tiefe womoeglich zu tief.
         saved = self._deepen_change_paths((tool,), depth)
@@ -1186,6 +1217,18 @@ class DockTune:
         finally:
             for params, name, value in saved:
                 params[name] = value
+
+    def _mounted_tool(self, gcmd, tc):
+        mounted = tc.active_tool
+        if tc.status != toolchanger_mod.STATUS_READY or mounted is None:
+            raise gcmd.error("No active tool - mount one and run "
+                             "INITIALIZE_TOOLCHANGER first")
+        found = self._open_tools()
+        if found != [mounted.tool_number]:
+            raise gcmd.error(
+                "T%d is active, but the tap sensors see %s on the head - "
+                "nothing was moved" % (mounted.tool_number, found or 'none'))
+        return mounted
 
     def _deepen_change_paths(self, tools, depth):
         """Nur im Speicher. Rueckgabe: was danach zurueckzusetzen ist."""
@@ -1201,13 +1244,14 @@ class DockTune:
     def _run_measurement(self, gcmd, tc, tool_nr, mounted, geo, chip_name,
                          chip, dx, dy, free_entry, work):
         # G28 kann den Toolchanger neu initialisieren, das Tool bleibt
-        gcmd.respond_info("DOCK_MEASURE: T%d ablegen, dann T%d messen"
-                          % (mounted.tool_number, tool_nr))
-        tc.select_tool(gcmd, None, '')
-        found = self._open_tools()
-        if found:
-            raise gcmd.error("The shuttle should be empty, but the tap "
-                             "sensors see %s - stopped" % found)
+        if mounted is not None:
+            gcmd.respond_info("DOCK_MEASURE: T%d ablegen, dann T%d messen"
+                              % (mounted.tool_number, tool_nr))
+            tc.select_tool(gcmd, None, '')
+            found = self._open_tools()
+            if found:
+                raise gcmd.error("The shuttle should be empty, but the tap "
+                                 "sensors see %s - stopped" % found)
 
         path = os.path.join(self.data_dir, "dock_measure_T%d_%s.jsonl" % (
             tool_nr, time.strftime("%Y%m%d_%H%M%S")))
@@ -1244,7 +1288,8 @@ class DockTune:
             if in_dock:
                 self._leave(gcmd, tool_nr, geo, dx, dy)
             self.gcode_move.reset_last_position()
-            tc.select_tool(gcmd, mounted, '')
+            if mounted is not None:
+                tc.select_tool(gcmd, mounted, '')
         except self.printer.command_error as e:
             if failure is not None:
                 raise gcmd.error("%s | before that: %s" % (e, failure))

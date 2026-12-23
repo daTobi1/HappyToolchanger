@@ -10,7 +10,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
 | `DOCK_AUTO T=<n>` oder `T=ALL` `[SAVE=1] [X=0]` | Alles in einem, ohne Hilfe von außen: misst das Tool, bestimmt Parkhöhe, Y und Einfahrtiefe, prüft sie und schreibt sie in die Config-Datei des Tools. |
-| `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL` und noch einmal `G28` (nach dem Leveln lag Y um 0,11 bis 0,16 mm anders). Vor jeder Messreihe statt der einzelnen Befehle. |
+| `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL` und noch einmal `G28`. Vor jeder Messreihe statt der einzelnen Befehle. |
 | `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
 **Das Bett muss leer sein.** Alle Befehle senken den Kopf vor dem Homen von X und Y
@@ -79,7 +79,11 @@ kalten Düsen. Beim ersten Lauf an einem Tool am Not-Aus bleiben. Je Tool dauert
 etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
 
 1. Ist der Drucker nicht gehomt oder das Portal nicht gelevelt, läuft zuerst
-   `DOCK_PREPARE`.
+   `DOCK_PREPARE`. Dann prüft der Befehl einmal die Position (X und Y neu homen)
+   und legt das montierte Tool ab. Der Schlitten bleibt leer, bis alle Tools
+   durch sind, erst am Ende kommt das Tool zurück. Gehomt wird sonst nur noch
+   einmal je geändertem Tool, direkt vor dem Speichern: weicht die Position dann
+   um mehr als `max_shift` ab, gab es Schrittverlust, und nichts wird gespeichert.
 2. Messung mit den bisherigen Werten: Schaltpunkt des Tap-Sensors, erste
    Berührung, Stoß am Ende der Einfahrt.
 3. Neue Parkhöhe = Schaltpunkt + `seat_margin`. Weicht sie weniger als
@@ -330,3 +334,11 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   "Timer too close" ab. Vermutlich war der Rechner überlastet (Last 4,9 bei vier
   Kernen, KlipperScreen lief doppelt, dazu dauernde Positionsabfragen). Der Test
   von `POSITION_CHECK` steht damit noch aus.
+- Erster Lauf von `DOCK_AUTO T=0 X=1 SAVE=0`: etwa 6 Minuten, ohne Fehler. Höhe,
+  Y und Tiefe blieben, X-Vorschlag 5,77 statt 6,00 (aus den alten Rohdaten: −0,20).
+- Sprung beim Homen in Y gefunden: `homing.cfg` homt Y zuerst, egal wo der Kopf
+  in X steht. Von X 175 aus landete Y etwa 0,10 bis 0,12 mm anders als von X 6, 90
+  oder 345. Leveln dazwischen, Höhe und Antastgeschwindigkeit änderten höchstens
+  0,027 mm. Seitdem homt `homing.cfg` nach dem Zurückfahren auf X 345 Y 325 beide
+  Achsen noch einmal: danach höchstens 0,012 mm, `max_shift` steht auf 0,1. Alle
+  Y-Werte von davor können um diese 0,1 mm daneben liegen.
