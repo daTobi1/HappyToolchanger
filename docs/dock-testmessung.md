@@ -383,3 +383,10 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   zwischen Y +5,5 und +9,5), dann 3 Wechsel mit 100 mm/s. Schaltpunkt 2,52 mm unter
   der Parkhöhe, alle Hübe sitzen, Position höchstens 0,034 mm (Grenze 0,1).
   Tiefer als 255,4 ist nicht geprüft. T1 bis T3 fahren noch den alten Weg.
+- Der Sprung in X ist damit nur seltener, nicht weg: Bei 21 Positionsprüfungen am
+  Abend des 23.12.2026 kam er noch zweimal vor (-0,174 und +0,180 mm), einmal davon
+  beim reinen Homen ohne Dockfahrt. Es ist also kein Schrittverlust. Offen.
+- T1: alter Weg sauber (Schaltpunkt 4,29 mm unter der Parkhöhe, 3 von 3 sitzen, Stoß
+  bis 0,96 g). Neuer Weg nur im Speicher geprüft: Schaltpunkt 2,30 mm, 3 von 3
+  sitzen, Herausziehen frei (bis 0,23 g). Die Wechsel auf dem neuen Weg fehlen, der
+  Sprung in X hat den Test vorher beendet. T1 bis T3 fahren weiter den alten Weg.
