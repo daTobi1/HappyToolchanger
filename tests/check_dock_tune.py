@@ -826,8 +826,12 @@ steps = [o for o in sim.out
          if o.startswith("DOCK_AUTO T1 (Tool 1 von 1)")]
 check("DOCK_AUTO meldet Schritt und Restzeit",
       len(steps) == 4 and "Schritt 1 von 4: messen" in steps[0]
-      and "Noch hoechstens etwa 11 min" in steps[0]
+      and "Noch hoechstens etwa 9 min" in steps[0]
       and "Schritt 4 von 4" in steps[-1], steps)
+check("DOCK_AUTO: Tool nur einmal abgelegt, X/Y dreimal gehomt",
+      [e for e in sim.events if e[0] == 'select'][:2]
+      == [('select', None, 175.0), ('select', 'T1', SAFE_Y)]
+      and sim.scripts.count("G28 X Y") == 3, (sim.events, sim.scripts))
 check("DOCK_AUTO: echter Wechsel mit dem Tool, altes wieder montiert",
       ('select', 'T1', SAFE_Y) in sim.events and sim.on_head == 0,
       sim.events)

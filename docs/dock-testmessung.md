@@ -79,7 +79,11 @@ kalten Düsen. Beim ersten Lauf an einem Tool am Not-Aus bleiben. Je Tool dauert
 etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
 
 1. Ist der Drucker nicht gehomt oder das Portal nicht gelevelt, läuft zuerst
-   `DOCK_PREPARE`.
+   `DOCK_PREPARE`. Dann prüft der Befehl einmal die Position (X und Y neu homen)
+   und legt das montierte Tool ab. Der Schlitten bleibt leer, bis alle Tools
+   durch sind, erst am Ende kommt das Tool zurück. Gehomt wird sonst nur noch
+   einmal je geändertem Tool, direkt vor dem Speichern: weicht die Position dann
+   um mehr als `max_shift` ab, gab es Schrittverlust, und nichts wird gespeichert.
 2. Messung mit den bisherigen Werten: Schaltpunkt des Tap-Sensors, erste
    Berührung, Stoß am Ende der Einfahrt.
 3. Neue Parkhöhe = Schaltpunkt + `seat_margin`. Weicht sie weniger als
