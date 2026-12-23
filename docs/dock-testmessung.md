@@ -9,7 +9,13 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_MEASURE T=<n> [REPEATS=3] [X=0] [Y=0] [DEPTH=10]` | Prüft die Position, legt das montierte Tool ab, misst mit dem leeren Schlitten im Dock von `T<n>` und nimmt das alte Tool wieder auf. Ändert keinen gespeicherten Wert. |
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
+| `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL`, `G28 Z`. Vor jeder Messreihe statt der einzelnen Befehle. |
 | `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
+
+**Das Bett muss leer sein.** Alle Befehle senken den Kopf vor dem Homen von X und Y
+auf höchstens Z 100, weil weiter oben die PTFE-Schläuche aneinander schleifen. Ist
+der Drucker nicht gehomt, ist die Höhe unbekannt und er senkt nicht ab: dann den
+Kopf vorher von Hand tief stellen.
 
 `X` und `Y` verschieben den Schlitten absichtlich, höchstens um 0,5 mm. So
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
@@ -32,6 +38,7 @@ für das gemessene Tool, ein anderes montiertes behält seinen eigenen Weg.
    travel_speed: 100.0 # mm/s für die Anfahrt
    repeats: 3
    max_offset: 0.5     # mm, Grenze für X und Y bei DOCK_MEASURE
+   home_height: 100    # mm, höher wird X/Y nicht gehomt, 0 = egal
    seat_margin: 1.6    # mm, so weit hebt der Schlitten nach dem Schalten weiter
    entry_clearance: 1.8 # mm Luft zwischen Pins und Schlitten beim Einfahren
    height_depth: 0     # mm, Einfahrtiefe für DOCK_HEIGHT und DOCK_RELEASE, 0 = wie der Pfad

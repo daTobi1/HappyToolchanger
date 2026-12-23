@@ -83,6 +83,7 @@ class Sim:
         self.keep_tool = False
         self.pickup_fails = False
         self.scripts = []
+        self.home_z = []
 
     # Klipper-Objekte, alle in einem
     def lookup_object(self, name, default='raise'):
@@ -173,6 +174,8 @@ class Sim:
 
     def run_script_from_command(self, script):
         self.scripts.append(script)
+        if script.startswith("G28"):
+            self.home_z.append(self.pos[2])
         if script == "G28 X Y" and self.homes:
             dx, dy = self.offset_mm
             self.ref['stepper_x'] -= dx + dy
@@ -660,6 +663,37 @@ knock_end = fit.analyse_entry(entry_samples(0.17), span, 5.)
 check("Stoss am Ende unter der Kontaktschwelle wird gemeldet",
       not quiet_end['end_knock'] and knock_end['end_knock']
       and knock_end['contact_y'] is None, (quiet_end, knock_end))
+
+# --- Homen hoechstens auf Z 100 ---
+sim, obj, tmp = setup()
+sim.pos = [175., 175., 353.]
+err = error_of(obj.cmd_POSITION_CHECK, Gcmd(sim))
+check("X/Y-Homen aus grosser Hoehe erst auf Z 100",
+      err is None and sim.home_z == [100.], (err, sim.home_z))
+sim, obj, tmp = setup()
+err = error_of(obj.cmd_POSITION_CHECK, Gcmd(sim))
+check("Schon tiefer: Hoehe bleibt", sim.home_z == [50.], sim.home_z)
+sim, obj, tmp = setup()
+sim.pos = [175., 175., 353.]
+err = error_of(obj.cmd_DOCK_PREPARE, Gcmd(sim))
+check("DOCK_PREPARE senkt ab, homt, levelt",
+      err is None and sim.home_z[0] == 100.
+      and sim.scripts == ["G28", "QUAD_GANTRY_LEVEL", "G28 Z"],
+      (err, sim.scripts, sim.home_z))
+sim, obj, tmp = setup()
+sim.homed = ''
+err = error_of(obj.cmd_DOCK_PREPARE, Gcmd(sim))
+check("DOCK_PREPARE ungehomt: kein Absenken, aber ein Hinweis",
+      err is None and not moves(sim) and any('unbekannt' in o
+                                             for o in sim.out), sim.out)
+for name, change in (
+        ("im Druck", lambda s: setattr(s, 'state', 'printing')),
+        ("im Dock", lambda s: setattr(s, 'pos', list(PARK[1])))):
+    sim, obj, tmp = setup()
+    change(sim)
+    err = error_of(obj.cmd_DOCK_PREPARE, Gcmd(sim))
+    check("DOCK_PREPARE %s abgelehnt" % name,
+          err and not sim.log and not sim.scripts, err)
 
 # --- DOCK_XY --------------------------------------------------------------
 SCAN = (-.4, -.2, 0., .2, .4)

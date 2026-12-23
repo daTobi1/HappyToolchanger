@@ -15,6 +15,8 @@
 #                 wieder hinein. Kehrt um, sobald es anstoesst.
 # DOCK_XY         hebt das gedockte Tool leicht versetzt an und sucht die
 #                 Mitte, an der die Pins das Tool am spaetesten beruehren.
+# DOCK_PREPARE    absenken, homen, Portal leveln, Z homen: danach kann eine
+#                 Messung starten.
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -37,6 +39,9 @@ class DockTune:
         # Versatz, ab dem POSITION_CHECK einen Fehler meldet. Das Homing
         # ohne Endschalter streut am 250er selbst um bis zu 0,2 mm.
         self.max_shift = config.getfloat('max_shift', 0.3, above=0.)
+        # Hoeher wird X/Y nicht gehomt: weit oben schleifen beim Homen am
+        # 350er die PTFE-Schlaeuche aneinander. 0 = Hoehe egal
+        self.home_height = config.getfloat('home_height', 100., minval=0.)
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
         self.dock_speed = config.getfloat('dock_speed', 10., above=0.,
@@ -83,6 +88,9 @@ class DockTune:
             desc=self.cmd_DOCK_RELEASE_help)
         self.gcode.register_command(
             'DOCK_XY', self.cmd_DOCK_XY, desc=self.cmd_DOCK_XY_help)
+        self.gcode.register_command(
+            'DOCK_PREPARE', self.cmd_DOCK_PREPARE,
+            desc=self.cmd_DOCK_PREPARE_help)
 
     def get_status(self, eventtime):
         return {'last_shift': self.last_shift, 'results': self.results}
@@ -101,8 +109,14 @@ class DockTune:
         toolhead = self.printer.lookup_object('toolhead')
         toolhead.manual_move([x, y, z], speed or self.dock_speed)
 
-    def _check_ready(self, gcmd):
-        """Gemeinsame Bedingungen. Bewegt nichts."""
+    def _lower_for_homing(self):
+        toolhead = self.printer.lookup_object('toolhead')
+        toolhead.wait_moves()
+        if self.home_height and toolhead.get_position()[2] > self.home_height:
+            self._move(z=self.home_height, speed=self.travel_speed)
+            toolhead.wait_moves()
+
+    def _check_idle(self, gcmd):
         stats = self.printer.lookup_object('print_stats', None)
         if stats is not None and stats.get_status(self._now())['state'] in (
                 'printing', 'paused'):
@@ -111,6 +125,10 @@ class DockTune:
         if offset is not None and getattr(offset, 'dock_state', None):
             raise gcmd.error("Dock calibration is running - finish it or "
                              "run DOCK_CALIBRATE_ABORT")
+
+    def _check_ready(self, gcmd):
+        """Gemeinsame Bedingungen. Bewegt nichts."""
+        self._check_idle(gcmd)
         toolhead = self.printer.lookup_object('toolhead')
         status = toolhead.get_status(self._now())
         if any(a not in status['homed_axes'] for a in 'xyz'):
@@ -119,6 +137,10 @@ class DockTune:
         if qgl is not None and not qgl.get_status(self._now())['applied']:
             raise gcmd.error("Run QUAD_GANTRY_LEVEL and G28 Z first - the "
                              "dock height is only right with a level gantry")
+        self._check_clear_of_docks(gcmd)
+
+    def _check_clear_of_docks(self, gcmd):
+        toolhead = self.printer.lookup_object('toolhead')
         toolhead.wait_moves()
         pos = toolhead.get_position()
         tc = self.printer.lookup_object('toolchanger')
@@ -134,6 +156,26 @@ class DockTune:
                 "The head is at Y%.1f Z%.1f, close to the docks - move it "
                 "back behind params_safe_y first" % (pos[1], pos[2]))
 
+    cmd_DOCK_PREPARE_help = (
+        "Lower the head to home_height if it is higher, then G28, "
+        "QUAD_GANTRY_LEVEL and G28 Z. The bed must be empty")
+
+    def cmd_DOCK_PREPARE(self, gcmd):
+        self._check_idle(gcmd)
+        homed = self.printer.lookup_object('toolhead').get_status(
+            self._now())['homed_axes']
+        if all(a in homed for a in 'xyz'):
+            self._check_clear_of_docks(gcmd)
+            self._lower_for_homing()
+        else:
+            gcmd.respond_info(
+                "DOCK_PREPARE: Drucker nicht gehomt, die Hoehe ist unbekannt. "
+                "Der Kopf wird vor dem Homen nicht abgesenkt.")
+        self.gcode.run_script_from_command("G28")
+        if self.printer.lookup_object('quad_gantry_level', None) is not None:
+            self.gcode.run_script_from_command("QUAD_GANTRY_LEVEL")
+            self.gcode.run_script_from_command("G28 Z")
+
     # --- Positionspruefung ----------------------------------------------
 
     def _step_reference(self):
@@ -145,6 +187,7 @@ class DockTune:
         """X und Y neu homen, Rueckgabe (dx, dy) = angenommen - wirklich."""
         toolhead = self.printer.lookup_object('toolhead')
         kin = toolhead.get_kinematics()
+        self._lower_for_homing()
         # homing_override setzt den Babystep auf 0, hier geht es nur um X/Y
         origin = self.gcode_move.get_status(self._now())['homing_origin']
         toolhead.flush_step_generation()
