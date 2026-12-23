@@ -22,6 +22,7 @@
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
+import glob
 import json
 import logging
 import os
@@ -685,21 +686,27 @@ class DockTune:
     def _auto_save(self, tool, new):
         """Schreibt die Werte in die Datei mit dem Abschnitt des Tools.
         Die alte Datei kommt nach backups/dock_tune-<Zeit>/."""
-        start = self.printer.get_start_args().get('config_file', '')
-        root = os.path.dirname(os.path.abspath(os.path.expanduser(start)))
+        start = os.path.abspath(os.path.expanduser(
+            self.printer.get_start_args().get('config_file', '')))
+        root = os.path.dirname(start)
         head = '[%s]' % tool.name
-        hits = []
-        for folder, dirs, names in os.walk(root):
-            dirs[:] = [d for d in dirs if 'backup' not in d.lower()
-                       and not d.startswith('.')]
-            for name in names:
-                if not name.endswith('.cfg'):
-                    continue
-                path = os.path.join(folder, name)
-                with open(path) as f:
-                    text = f.read()
-                if any(line.strip() == head for line in text.split('\n')):
-                    hits.append((path, text))
+        # Nur Dateien, die Klipper wirklich laedt: neben dem Tool-Ordner
+        # lag am 350er eine alte Kopie mit denselben Abschnitten.
+        hits, todo, seen = [], [start], set()
+        while todo:
+            path = todo.pop()
+            if path in seen or not os.path.isfile(path):
+                continue
+            seen.add(path)
+            with open(path) as f:
+                text = f.read()
+            lines = [line.strip() for line in text.split('\n')]
+            if head in lines:
+                hits.append((path, text))
+            for line in lines:
+                if line.startswith('[include ') and line.endswith(']'):
+                    todo.extend(sorted(glob.glob(os.path.join(
+                        os.path.dirname(path), line[9:-1].strip()))))
         if len(hits) != 1:
             raise ValueError("%s found in %d config files" % (
                 head, len(hits)))

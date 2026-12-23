@@ -93,7 +93,8 @@ etwa zehn Minuten, zwischendurch steht der Kopf mehrmals kurz still.
    Sensor schaltet `seat_margin` unter der Parkhöhe), dann ein echter Wechsel
    auf das Tool und zurück.
 7. Erst danach schreibt der Befehl `params_park_y`, `params_park_z` und beide
-   Pfade in die Datei mit dem Abschnitt des Tools. Die alte Datei liegt in
+   Pfade in die Datei mit dem Abschnitt des Tools. Gesucht wird nur in Dateien,
+   die über `[include ...]` wirklich geladen werden. Die alte Datei liegt in
    `backups/dock_tune-<Zeit>/` im Config-Ordner. Ein Neustart ist nicht nötig.
 
 Klappt ein Schritt nicht, gelten für dieses Tool wieder die alten Werte, und bei

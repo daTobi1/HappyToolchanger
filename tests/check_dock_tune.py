@@ -759,9 +759,14 @@ def auto_setup(**change):
     for name in (sim.config_file, os.path.join(folder, 'backups', 'alt',
                                                'T1.cfg')):
         with open(name, 'w') as f:
-            f.write(CFG if 'alt' in name else "[include tools/*.cfg]\n")
-    with open(os.path.join(folder, 'tools', 'T1.cfg'), 'w') as f:
-        f.write(CFG)
+            f.write(CFG if 'alt' in name else "[include sub.cfg]\n")
+    with open(os.path.join(folder, 'sub.cfg'), 'w') as f:
+        f.write("# [include tools.bak-alt/*.cfg]\n[include tools/*.cfg]\n")
+    # Alte Kopie daneben, die Klipper nicht laedt
+    os.makedirs(os.path.join(folder, 'tools.bak-alt'))
+    for sub in ('tools', 'tools.bak-alt'):
+        with open(os.path.join(folder, sub, 'T1.cfg'), 'w') as f:
+            f.write(CFG)
     return sim, obj, os.path.join(folder, 'tools', 'T1.cfg')
 
 
