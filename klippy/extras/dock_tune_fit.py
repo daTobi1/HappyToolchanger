@@ -47,6 +47,52 @@ def deepen(points, depth):
     return [(x, y, min(z, -depth)) for x, y, z in points]
 
 
+def deepen_path(path, depth):
+    """Wie deepen(), fuer einen Pfad aus der Config. Nur die tiefste Ebene
+    des Pfads wandert, alle anderen Punkte und Schluessel bleiben."""
+    heights = [float(p['z']) for p in path if 'z' in p]
+    low = min(heights) if heights else 0.
+    if low >= 0. or -depth >= low:
+        return path
+    return [dict(p, z=-depth) if 'z' in p and float(p['z']) == low
+            else p for p in path]
+
+
+def propose_height(park_z, triggers, contacts, start_z, seated, margin,
+                   clearance, max_spread=0.2):
+    """Parkhoehe und Einfahrtiefe aus den Messhueben.
+
+    triggers/contacts: Schalthoehen des Tap-Sensors und erste Kontakte je
+    Hub, relativ zur Parkhoehe. start_z: Beginn des Hubs, ebenso relativ.
+    Parkhoehe = Schalthoehe plus margin. Die Tiefe zaehlt ab der neuen
+    Parkhoehe und laesst clearance bis zum ersten Kontakt."""
+    if not all(seated) or None in triggers:
+        raise ValueError("the tool did not seat on every lift")
+    if None in contacts:
+        raise ValueError("no contact seen on at least one lift")
+    for name, values in (('switch height', triggers), ('contact', contacts)):
+        if spread(values) > max_spread:
+            raise ValueError("%s varies by %.2f mm, more than %.2f mm" % (
+                name, spread(values), max_spread))
+    trigger, contact = median(triggers), median(contacts)
+    if min(contacts) - start_z < 1.:
+        # Die Pins koennten schon beim Losfahren angelegen haben
+        raise ValueError("contact right at the start of the lift - repeat "
+                         "with a larger DEPTH")
+    if contact >= trigger:
+        raise ValueError("contact above the switch height")
+    new_park = trigger + margin
+    return {
+        'park_z': round(park_z + new_park, 2),
+        'park_change': round(new_park, 2),
+        # aufrunden: im Zweifel tiefer einfahren
+        'depth': math.ceil((new_park - contact + clearance) * 10. - 1e-6)
+        / 10.,
+        # Tiefe, falls die Parkhoehe bleibt, wie sie ist
+        'depth_old_park': math.ceil((clearance - contact) * 10. - 1e-6) / 10.,
+    }
+
+
 def split_pickup_path(points):
     """points: Wegpunkte bis einschliesslich Sitz (dock_path_points()[0]).
     Rueckgabe: Wegpunkte bis unter das Tool. Der letzte Zug zum Sitz muss

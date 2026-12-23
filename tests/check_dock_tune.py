@@ -226,7 +226,7 @@ class Sim:
 
 
 class NS(types.SimpleNamespace):
-    pass
+    __hash__ = object.__hash__      # wie echte Klipper-Objekte
 
 
 class Gcmd:
@@ -272,14 +272,19 @@ class Config:
 def setup():
     sim = Sim()
     sim.out = []
+    sim.paths = []
     sim.gm = NS(get_status=lambda e=None: {'homing_origin': [0, 0, .05, 0]},
                 reset_last_position=lambda: None)
     tools = {n: NS(tool_number=n, name='T%d' % n, params=dict(
         params_park_x=p[0], params_park_y=p[1], params_park_z=p[2],
-        params_safe_y=SAFE_Y, params_pickup_path=PATH))
+        params_safe_y=SAFE_Y, params_pickup_path=PATH,
+        params_dropoff_path=DROP))
         for n, p in PARK.items()}
 
     def select_tool(gcmd, tool, restore):
+        sim.paths.append([(t.params['params_dropoff_path'][-1]['z'],
+                           t.params['params_pickup_path'][0]['z'])
+                          for t in tools.values()])
         # Wechsel nur mit dem Kopf hinter der Sicherheitslinie
         sim.events.append(('select', tool and tool.name, sim.pos[1]))
         if tool is not None and sim.pickup_fails:
@@ -351,6 +356,30 @@ try:
     check("Pfad ohne senkrechten Hub wird abgelehnt", False)
 except ValueError:
     check("Pfad ohne senkrechten Hub wird abgelehnt", True)
+
+# Echte Werte der beiden Laeufe mit T0 am 350er, 23.12.2026
+prop = fit.propose_height(352., [-4.8, -4.70875], [-9.5, -9.546], -12.,
+                          [True, True], 1., 2.5)
+check("T0 am 350er: Parkhoehe rund 348,25, Tiefe rund 8,3 mm",
+      abs(prop['park_z'] - 348.25) < 0.01 and prop['depth'] == 8.3
+      and prop['depth_old_park'] == 12.1, prop)
+for name, args in (
+        ("Kontakt am Hubbeginn", ([-4.8] * 2, [-9.5] * 2, -10., [1, 1])),
+        ("Streuung zu gross", ([-4.8, -4.4], [-9.5] * 2, -13., [1, 1])),
+        ("Tool sass nicht", ([-4.8] * 2, [-9.5] * 2, -13., [1, 0])),
+        ("Sensor ohne Signal", ([-4.8, None], [-9.5] * 2, -13., [1, 1])),
+        ("Kein Kontakt", ([-4.8] * 2, [-9.5, None], -13., [1, 1]))):
+    try:
+        fit.propose_height(352., *args, 1., 2.5)
+        check("Kein Vorschlag: " + name, False)
+    except ValueError:
+        check("Kein Vorschlag: " + name, True)
+DROP = [{'y': 9.5, 'z': 4}, {'y': 0, 'z': 0, 'f': 0.5}, {'z': -10, 'y': 0},
+        {'z': -10, 'y': 16}]
+check("Pfad vertiefen aendert nur die unterste Ebene",
+      fit.deepen_path(DROP, 13.) == DROP[:2] + [{'z': -13., 'y': 0},
+                                               {'z': -13., 'y': 16}]
+      and fit.deepen_path(DROP, 8.) == DROP and DROP[2]['z'] == -10)
 
 # --- POSITION_CHECK -------------------------------------------------------
 sim, obj, tmp = setup()
@@ -472,6 +501,31 @@ sim, obj, tmp = setup()
 err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, REPEATS=1, DEPTH=5))
 check("DEPTH kleiner als der Pfad faehrt nicht hoeher",
       err is None and obj.results['1']['depth'] == 10., err)
+
+# --- DOCK_HEIGHT ----------------------------------------------------------
+sim, obj, tmp = setup()
+sim.pins_below, sim.contact_below, sim.trigger_below = 9.5, 9.5, 4.7
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+prop = obj.results['1'].get('proposal', {})
+check("DOCK_HEIGHT schlaegt Parkhoehe und Tiefe vor",
+      err is None and abs(prop['park_z'] - 348.3) < 0.02
+      and abs(prop['depth'] - 8.3) < 0.11, (err, prop))
+check("Ablegen und Aufnehmen fahren dabei 13 mm tief",
+      sim.paths == [[(-13., -13.)] * 2] * 2, sim.paths)
+check("Pfade und Parkhoehe danach unveraendert",
+      all(t.params['params_dropoff_path'] is DROP
+          and t.params['params_pickup_path'] is PATH
+          and t.params['params_park_z'] == 352.
+          for t in sim.tc.tools.values()))
+sim, obj, tmp = setup()
+sim.pins_below = 14.
+err = error_of(obj.cmd_DOCK_HEIGHT, Gcmd(sim, T=1))
+check("Schleift es auch bei 13 mm: kein Hub, kein Vorschlag",
+      err and "larger DEPTH" in err and sim.on_head == 0
+      and max(m[3][2] for m in moves(sim)) <= 342. + 1e-9
+      and '1' not in obj.results, err)
+check("Pfade auch nach einem Fehler zurueck",
+      sim.tc.tools[0].params['params_pickup_path'] is PATH)
 
 # --- Fehler im Dock -------------------------------------------------------
 for name, change in (

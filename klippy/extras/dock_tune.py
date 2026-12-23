@@ -8,6 +8,8 @@
 #                 in das gedockte Tool bis zur Parkhoehe und wieder herunter.
 #                 Misst die Schalthoehe des Tap-Sensors und die Stoesse am
 #                 Beschleunigungssensor des Tools. Aendert keine Position.
+# DOCK_HEIGHT     misst wie DOCK_MEASURE, faehrt dabei tiefer ein und rechnet
+#                 daraus Parkhoehe und Einfahrtiefe. Nur ein Vorschlag.
 #
 # Copyright (C) 2026  HappyToolchanger
 # This file may be distributed under the terms of the GNU GPLv3 license.
@@ -40,6 +42,14 @@ class DockTune:
         # Dock fallen.
         self.max_offset = config.getfloat('max_offset', 0.5, minval=0.,
                                           maxval=1.)
+        # DOCK_HEIGHT: so weit hebt der Schlitten nach dem Schalten des
+        # Tap-Sensors weiter, und so viel Luft bleibt beim Einfahren.
+        self.seat_margin = config.getfloat('seat_margin', 1., minval=0.3,
+                                           maxval=5.)
+        self.entry_clearance = config.getfloat('entry_clearance', 2.5,
+                                               minval=1., maxval=6.)
+        self.height_depth = config.getfloat('height_depth', 13., minval=5.,
+                                            maxval=20.)
         self.data_dir = os.path.expanduser(
             config.get('data_dir', '~/printer_data/logs'))
         self.last_shift = None
@@ -53,6 +63,9 @@ class DockTune:
         self.gcode.register_command(
             'DOCK_MEASURE', self.cmd_DOCK_MEASURE,
             desc=self.cmd_DOCK_MEASURE_help)
+        self.gcode.register_command(
+            'DOCK_HEIGHT', self.cmd_DOCK_HEIGHT,
+            desc=self.cmd_DOCK_HEIGHT_help)
 
     def get_status(self, eventtime):
         return {'last_shift': self.last_shift, 'results': self.results}
@@ -340,6 +353,42 @@ class DockTune:
                             maxval=self.max_offset)
         # Nur tiefer als der Pfad, nie hoeher
         depth = gcmd.get_float('DEPTH', 0., minval=0., maxval=20.)
+        self._measure(gcmd, tool_nr, repeats, dx, dy, depth)
+
+    cmd_DOCK_HEIGHT_help = (
+        "Measure one docked tool and work out its park height and approach "
+        "depth. Saves nothing. T=<n> [REPEATS=3] [DEPTH=<mm>]")
+
+    def cmd_DOCK_HEIGHT(self, gcmd):
+        tool_nr = gcmd.get_int('T')
+        repeats = gcmd.get_int('REPEATS', self.repeats, minval=2, maxval=10)
+        depth = gcmd.get_float('DEPTH', self.height_depth, minval=5.,
+                               maxval=20.)
+        geo, triggers, lifts = self._measure(gcmd, tool_nr, repeats, 0., 0.,
+                                             depth, free_entry=True)
+        park_z = geo['park'][2]
+        try:
+            prop = fit.propose_height(
+                park_z, triggers, [lift['contact_z'] for lift in lifts],
+                geo['approach'][-1][2], [lift['seated'] for lift in lifts],
+                self.seat_margin, self.entry_clearance)
+        except ValueError as e:
+            raise gcmd.error("DOCK_HEIGHT T%d: no proposal, %s"
+                             % (tool_nr, e))
+        result = dict(self.results[str(tool_nr)], proposal=prop)
+        self.results = dict(self.results, **{str(tool_nr): result})
+        gcmd.respond_info(
+            "=== DOCK_HEIGHT T%d: Vorschlag, nichts gespeichert ===\n"
+            "Parkhoehe %.2f statt %.2f mm (%+.2f mm), dazu Einfahrtiefe "
+            "%.1f mm\n"
+            "Bleibt die Parkhoehe, wie sie ist: Einfahrtiefe %.1f mm\n"
+            "Vor dem Uebernehmen der Parkhoehe pruefen, ob das Tool nach "
+            "oben noch frei aus dem Dock kommt."
+            % (tool_nr, prop['park_z'], park_z, prop['park_change'],
+               prop['depth'], prop['depth_old_park']))
+
+    def _measure(self, gcmd, tool_nr, repeats, dx, dy, depth,
+                 free_entry=False):
         # Erst alles pruefen, was ohne Bewegung geht
         tc = self.printer.lookup_object('toolchanger')
         tpe = self.printer.lookup_object('tool_probe_endstop')
@@ -366,6 +415,30 @@ class DockTune:
 
         offset._stop_crash_detection()
         self._run_position_check(gcmd, self.max_shift)
+        # Ablegen und Aufnehmen laufen ueber die Wechselmakros. Auch die
+        # sollen so tief fahren wie die Messung, sonst schleift es dort.
+        saved = self._deepen_change_paths((mounted, tool), depth)
+        try:
+            return self._run_measurement(
+                gcmd, tc, tool_nr, mounted, geo, chip_name, chip, repeats,
+                dx, dy, free_entry)
+        finally:
+            for params, name, value in saved:
+                params[name] = value
+
+    def _deepen_change_paths(self, tools, depth):
+        """Nur im Speicher. Rueckgabe: was danach zurueckzusetzen ist."""
+        saved = []
+        for tool in dict.fromkeys(tools):
+            for name in ('params_dropoff_path', 'params_pickup_path'):
+                path = tool.params.get(name)
+                if path:
+                    saved.append((tool.params, name, path))
+                    tool.params[name] = fit.deepen_path(path, depth)
+        return saved
+
+    def _run_measurement(self, gcmd, tc, tool_nr, mounted, geo, chip_name,
+                         chip, repeats, dx, dy, free_entry):
         # G28 kann den Toolchanger neu initialisieren, das Tool bleibt
         gcmd.respond_info("DOCK_MEASURE: T%d ablegen, dann T%d messen"
                           % (mounted.tool_number, tool_nr))
@@ -392,6 +465,11 @@ class DockTune:
             in_dock = True
             entry, times, samples = self._enter(geo, dx, dy, chip)
             self._write_samples(path, 'entry', entry, times, samples)
+            if free_entry and entry['contact_y'] is not None:
+                raise self.printer.command_error(
+                    "The pins still touch the shuttle %.1f mm below the park "
+                    "height - repeat with a larger DEPTH"
+                    % -geo['approach'][-1][2])
             for _i in range(repeats):
                 triggers.append(self._measure_trigger(tool_nr, geo))
             for _i in range(repeats):
@@ -415,10 +493,11 @@ class DockTune:
                 raise gcmd.error("%s | before that: %s" % (e, failure))
             raise
         if failure is not None:
-            raise gcmd.error("DOCK_MEASURE T%d stopped: %s"
+            raise gcmd.error("Measuring T%d stopped: %s"
                              % (tool_nr, failure))
         self._write_line(path, {'triggers': triggers})
         self._report(gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts, path)
+        return geo, triggers, lifts
 
     def _report(self, gcmd, tool_nr, dx, dy, geo, entry, triggers, lifts,
                 path):
