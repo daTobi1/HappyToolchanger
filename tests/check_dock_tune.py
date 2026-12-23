@@ -694,7 +694,7 @@ sim.pos = [175., 175., 353.]
 err = error_of(obj.cmd_DOCK_PREPARE, Gcmd(sim))
 check("DOCK_PREPARE senkt ab, homt, levelt",
       err is None and sim.home_z[0] == 100.
-      and sim.scripts == ["G28", "QUAD_GANTRY_LEVEL", "G28 Z"],
+      and sim.scripts == ["G28", "QUAD_GANTRY_LEVEL", "G28"],
       (err, sim.scripts, sim.home_z))
 sim, obj, tmp = setup()
 sim.homed = ''
@@ -853,13 +853,14 @@ sim.homed = ''
 sim.offset._tool_accel_chip = lambda nr: 'adxl345 T1' if nr == 1 else None
 err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='all'))
 check("T=ALL: bereitet vor, laesst Tools ohne Sensor aus",
-      sim.scripts[:3] == ["G28", "QUAD_GANTRY_LEVEL", "G28 Z"]
+      sim.scripts[:3] == ["G28", "QUAD_GANTRY_LEVEL", "G28"]
       and any("T0: ausgelassen" in o for o in sim.out), (err, sim.scripts))
 sim, obj, cfg = auto_setup(too_far=0.2, best=(-0.2, 0.))
 err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1', X=1))
 check("X=1: stellt auch X ueber den seitlichen Schub ein",
       err is None
-      and abs(sim.tc.tools[1].params['params_park_x'] - 73.8) < 0.03 and "params_park_x: 73.8" in open(cfg).read(),
+      and abs(sim.tc.tools[1].params['params_park_x'] - 73.8) < 0.03
+      and "params_park_x: 73.8" in open(cfg).read(),
       (err, sim.out[-1]))
 err = error_of(obj.cmd_DOCK_AUTO, Gcmd(sim, T='1', X=1))
 check("X=1: zweiter Lauf laesst alles, wie es ist",

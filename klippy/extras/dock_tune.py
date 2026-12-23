@@ -179,7 +179,7 @@ class DockTune:
 
     cmd_DOCK_PREPARE_help = (
         "Lower the head to home_height if it is higher, then G28, "
-        "QUAD_GANTRY_LEVEL and G28 Z. The bed must be empty")
+        "QUAD_GANTRY_LEVEL and G28 again. The bed must be empty")
 
     def cmd_DOCK_PREPARE(self, gcmd):
         self._prepare(gcmd)
@@ -198,7 +198,10 @@ class DockTune:
         self.gcode.run_script_from_command("G28")
         if self.printer.lookup_object('quad_gantry_level', None) is not None:
             self.gcode.run_script_from_command("QUAD_GANTRY_LEVEL")
-            self.gcode.run_script_from_command("G28 Z")
+            # Alle Achsen: nach dem Leveln lag Y am 350er um 0,11 bis
+            # 0,16 mm anders als beim Homen davor, ohne Leveln um 0,01 mm.
+            self._lower_for_homing()
+            self.gcode.run_script_from_command("G28")
 
     # --- Positionspruefung ----------------------------------------------
 

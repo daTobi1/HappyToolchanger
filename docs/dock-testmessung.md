@@ -10,7 +10,7 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 | `DOCK_HEIGHT T=<n> [REPEATS=3] [DEPTH=<mm>]` | Misst wie `DOCK_MEASURE` und schlägt daraus Parkhöhe und Einfahrtiefe vor. Speichert nichts. |
 | `DOCK_RELEASE T=<n> [Z=<Parkhöhe>] [STEP=1] [WAIT=10] [DEPTH=<mm>]` | Prüft, ob das Tool auch mit tieferer Parkhöhe frei aus dem Dock kommt. Speichert nichts. |
 | `DOCK_AUTO T=<n>` oder `T=ALL` `[SAVE=1] [X=0]` | Alles in einem, ohne Hilfe von außen: misst das Tool, bestimmt Parkhöhe, Y und Einfahrtiefe, prüft sie und schreibt sie in die Config-Datei des Tools. |
-| `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL`, `G28 Z`. Vor jeder Messreihe statt der einzelnen Befehle. |
+| `DOCK_PREPARE` | Senkt den Kopf auf `home_height` (Z 100), falls er höher steht, dann `G28`, `QUAD_GANTRY_LEVEL` und noch einmal `G28` (nach dem Leveln lag Y um 0,11 bis 0,16 mm anders). Vor jeder Messreihe statt der einzelnen Befehle. |
 | `DOCK_XY T=<n> [RANGE=0.8] [STEP=0.2] [REPEATS=3]` | Hebt das gedockte Tool leicht versetzt an und sucht die Mitte, an der die Pins das Tool am spätesten berühren. Speichert nichts. |
 
 **Das Bett muss leer sein.** Alle Befehle senken den Kopf vor dem Homen von X und Y
