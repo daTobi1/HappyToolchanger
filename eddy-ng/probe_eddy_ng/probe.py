@@ -8,6 +8,7 @@
 # This file may be distributed under the terms of the GNU GPLv3 license.
 from __future__ import annotations
 
+import json
 import os
 import logging
 import math
@@ -2831,6 +2832,19 @@ class ProbeEddy:
                     restore = "RESET=1" if old_override is None else f"SPEED={old_override}"
                     gcode.run_script_from_command(f"SET_HEATER_FAN FAN={fan.short_name} {restore}")
 
+    def _store_temperature_samples(self, data_per_height: dict):
+        """Keep the raw samples next to klippy.log, so models can be compared later."""
+        try:
+            log_file = self._printer.get_start_args().get("log_file")
+            if not log_file:
+                return
+            path = os.path.join(os.path.dirname(log_file), time.strftime("eddy-temperature-%Y%m%d-%H%M%S.json"))
+            with open(path, "w") as f:
+                json.dump({str(h): s for h, s in data_per_height.items()}, f)
+            self._log_msg(f"Samples stored in {path}")
+        except Exception as e:
+            self._log_warning(f"Could not store the samples: {e}")
+
     def _temperature_drift(self, fmap, samples, model=None, ref_temp=0.0) -> float:
         """Apparent height change in mm over the measured temperatures."""
         samples = sorted(samples, key=lambda s: s[1])
@@ -2965,6 +2979,8 @@ class ProbeEddy:
                 "The coil warmed up by less than 10C during the measurement, "
                 "that is not enough for a model. Nothing saved."
             )
+
+        self._store_temperature_samples(data_per_height)
 
         # Fit model
         self._log_msg("Fitting temperature compensation model...")

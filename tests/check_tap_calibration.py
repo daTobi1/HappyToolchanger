@@ -239,7 +239,7 @@ def temp_run(start, top, drift_hz=-20.0, noise_only=False):
     cfg = types.SimpleNamespace(set=lambda sec, k, v: s.saved.__setitem__(k, v),
                                 get_status=lambda t: {"settings": {}})
     e._printer = types.SimpleNamespace(
-        command_error=Err, is_shutdown=lambda: False, lookup_objects=lambda m: [(m + " T0_hotend_fan", fan)],
+        command_error=Err, is_shutdown=lambda: False, get_start_args=lambda: {}, lookup_objects=lambda m: [(m + " T0_hotend_fan", fan)],
         lookup_object=lambda n, d=None: cfg if n == "configfile" else d)
     move = e._toolhead.manual_move
 
