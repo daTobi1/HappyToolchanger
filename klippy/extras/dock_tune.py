@@ -50,7 +50,7 @@ class DockTune:
                                               minval=0.05)
         # Stoesst der Schlitten am Ende der Einfahrt an, haelt er um so
         # viel frueher an, hoechstens auto_y_max
-        self.auto_y_step = config.getfloat('auto_y_step', 0.3, above=0.)
+        self.auto_y_step = config.getfloat('auto_y_step', 0.15, above=0.)
         self.auto_y_max = config.getfloat('auto_y_max', 0.6, minval=0.)
         self.auto_max_change = config.getfloat('auto_max_change', 5.,
                                                above=0.)
@@ -61,6 +61,7 @@ class DockTune:
         self.auto_x = int(config.getint('auto_x', 0, minval=0, maxval=1))
         self._entry = None
         self._auto_state = {}
+        self._auto_base = None
         self._session = False
         self.lift_speed = config.getfloat('lift_speed', 3., above=0.,
                                           maxval=10.)
@@ -649,6 +650,7 @@ class DockTune:
         try:
             self._auto_step(gcmd, nr, 'measure')
             new, parts = self._auto_find(gcmd, nr, tool, old)
+            before = self._auto_base
             if with_x:
                 self._auto_step(gcmd, nr, 'x')
                 self._auto_x(gcmd, nr, tool, new, parts)
@@ -656,7 +658,9 @@ class DockTune:
                 done = True
                 return ', '.join(["passt schon, nichts geaendert"] + parts)
             self._auto_step(gcmd, nr, 'verify')
-            self._auto_verify(gcmd, nr, tool, tc)
+            same_height = new['params_park_z'] == old['params_park_z']
+            self._auto_verify(gcmd, nr, tool, tc,
+                              before if same_height else None)
             done = True
         except _AutoFailed as e:
             return "nichts geaendert, %s" % e
@@ -715,6 +719,7 @@ class DockTune:
         geo, triggers, lifts = self._measure(
             gcmd, nr, self.repeats, 0., 0., 0.)
         entry = self.results[str(nr)]['entry']
+        self._auto_base = fit.median([lift['energy'] for lift in lifts])
         park_y, park_z = geo['park'][1], geo['park'][2]
         old_depth = fit.path_depth(old['params_pickup_path'])
         try:
@@ -783,8 +788,9 @@ class DockTune:
                          park_z, new_z, park_y, new['params_park_y'],
                          old_depth, depth))]
 
-    def _auto_verify(self, gcmd, nr, tool, tc):
-        """Mit den neuen Werten: messen, dann ein echter Wechsel."""
+    def _auto_verify(self, gcmd, nr, tool, tc, before=None):
+        """Mit den neuen Werten: messen, dann ein echter Wechsel.
+        before: Energie der Huebe vorher, wenn nur Y geaendert wurde."""
         _geo, triggers, lifts = self._measure(
             gcmd, nr, self.repeats, 0., 0., 0.)
         entry = self.results[str(nr)]['entry']
@@ -799,6 +805,14 @@ class DockTune:
             raise _AutoFailed(
                 "der Tap-Sensor schaltet mit den neuen Werten %.2f mm unter "
                 "der Parkhoehe statt %.1f mm" % (-trigger, self.seat_margin))
+        energy = fit.median([lift['energy'] for lift in lifts])
+        if before is not None and energy > max(5. * before, 0.02):
+            # T2 am 350er: 0,3 mm in Y machten die Einfahrt ruhig, aber die
+            # Pins trafen das Tool 5 mm frueher und 30-mal so stark
+            raise _AutoFailed(
+                "mit dem neuen Y faehrt der Schlitten ruhig ein, das "
+                "Anheben ist aber deutlich rauer als vorher (%.3f statt "
+                "%.3f)" % (energy, before))
         # _measure hat das Tool nur angehoben, noch nicht gewechselt
         self._auto_step(gcmd, nr, 'change')
         tc.select_tool(gcmd, tool, '')
