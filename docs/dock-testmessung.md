@@ -241,3 +241,17 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   | T2 | 0,11 g | 4,750 mm | 348,85 |
   | T4 | 0,17 g | 4,265 mm | 349,34 |
   | T5 | 0,27 g, Kontakt 0,1 mm vor dem Ende | 5,553 mm | 348,05 |
+- `DOCK_XY` mit T0, Suche zur besten Stelle, drei Hübe: Y-Mitte bei −0,36 mm
+  (davor −0,34). X ohne Vorschlag, die Werte ändern sich dort kaum. Beide Läufe
+  hatten fast dieselbe Homing-Abweichung in Y (+0,118 und +0,114 mm). T0 bleibt
+  bei Y −10,30: es läuft dort sauber, und weiter hinten stießen T1 bis T5 an.
+- T1, T2, T4 und T5 mit neuen Werten, nur zur Laufzeit gesetzt, Einfahrtiefe
+  8,5 mm. Alle saßen 3 von 3 Mal, `DOCK_RELEASE` meldete alle frei (erkennt
+  Stöße erst ab 0,25 g):
+
+  | Tool | Parkhöhe | Y | Spitze Einfahren | Tap-Sensor unter Parkhöhe |
+  |---|---|---|---|---|
+  | T1 | 348,90 | −8,70 | 0,12 g | 1,520 mm |
+  | T2 | 348,85 | −9,00 | 0,12 g | 1,611 mm |
+  | T4 | 349,30 | −8,50 | 0,12 g | 1,613 mm |
+  | T5 | 348,05 | −8,50 | 0,08 g, leichte Berührung am Ende | 1,648 mm |
