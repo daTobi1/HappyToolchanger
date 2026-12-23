@@ -670,6 +670,22 @@ check("Raue Seite: nicht weiter hinaus",
       err is None and max(p['offset'] for p in xy['x']['points']) == 0.2,
       (err, xy))
 sim, obj, tmp = setup()
+real_lift = obj._measure_lift
+
+
+def lift_and_stick(*args):
+    result = real_lift(*args)
+    sim.stuck = True
+    return result
+
+
+obj._measure_lift = lift_and_stick
+err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1))
+check("Haengendes Tool: DOCK_XY faehrt nicht seitlich",
+      err and 'still on the shuttle' in err
+      and all(abs(m[3][0] - PARK[1][0]) < 1e-9 for m in moves(sim)
+              if m[3][1] < 60), err)
+sim, obj, tmp = setup()
 err = error_of(obj.cmd_DOCK_XY, Gcmd(sim, T=1, RANGE=0.6))
 check("RANGE ueber 0,5 mm abgelehnt", err and not sim.log, err)
 

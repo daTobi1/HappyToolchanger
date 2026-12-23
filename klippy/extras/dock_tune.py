@@ -497,7 +497,8 @@ class DockTune:
             finally:
                 # Seitlich nur unter dem Tool, dort sind die Pins frei
                 self._move(z=geo['park'][2] + geo['approach'][-1][2])
-                self._move(x, y)
+                if not self._seated(tool_nr):
+                    self._move(x, y)
         geo, _entry, path = self._with_docked_tool(
             gcmd, tool_nr, 0., 0., 0., True, work)
         old = dict(self.results.get(str(tool_nr), {}), xy=axes)
@@ -531,6 +532,10 @@ class DockTune:
         def lift_at(offset):
             pos = [x + centre[0], y + centre[1]]
             pos[index] = (x, y)[index] + offset
+            if self._seated(tool_nr):
+                raise self.printer.command_error(
+                    "T%d is still on the shuttle after lowering it, not "
+                    "moving sideways" % tool_nr)
             self._move(pos[0], pos[1])
             lifts = []
             for _i in range(repeats):
