@@ -45,7 +45,7 @@ from .bed_mesh_helper import BedMeshScanHelper, bed_mesh_ProbeManager_start_prob
 from .alpha_beta_filter import AlphaBetaFilter
 from .axis_twist import AxisTwist, AxisTwistModel, compute_axis_twist, reachable_range
 from .temperature_compensation import (
-    TemperatureCompensationModel, TempCompCoefficients,
+    BED_LAG, COIL_LAG, LaggedTemperature, TemperatureCompensationModel, TempCompCoefficients,
     fit_bed_temperature_model, fit_temperature_model, load_temp_comp_from_config,
     save_temp_comp_to_config,
 )
@@ -180,6 +180,8 @@ class ProbeEddy:
         if tc is not None:
             self._temp_comp = TemperatureCompensationModel(tc)
             logging.info("EDDYng: Temperature compensation loaded")
+        lags = (tc.coil_lag, tc.bed_lag) if tc is not None and tc.bed is not None else (COIL_LAG, BED_LAG)
+        self._coil_lagged, self._bed_lagged = (LaggedTemperature(lag) for lag in lags)
 
         # Alpha-beta filter for measurement smoothing
         self._ab_filter = AlphaBetaFilter(
@@ -196,6 +198,7 @@ class ProbeEddy:
 
         self._printer.register_event_handler("gcode:command_error", self._handle_command_error)
         self._printer.register_event_handler("klippy:connect", self._handle_connect)
+        self._printer.register_event_handler("klippy:ready", self._handle_ready)
 
         # patch bed_mesh because Klipper
         if not IS_KALICO:
@@ -388,6 +391,29 @@ class ProbeEddy:
         self._trapq = self._toolhead.get_trapq()
         for msg in self.params._warning_msgs:
             self._log_warning(msg)
+
+    def _handle_ready(self):
+        # Runs all the time, so the lagged temperatures are right when a probe
+        # or the temperature calibration needs them.
+        self._tracked_sensor = self._printer.lookup_object(self._find_coil_sensor() or "", None)
+        if self._tracked_sensor is not None:
+            self._reactor.register_timer(self._track_temperatures, self._reactor.NOW)
+
+    def _track_temperatures(self, eventtime: float) -> float:
+        temp = self._tracked_sensor.get_temp(eventtime)[0]
+        # Nothing plausible before the first reading
+        self._coil_lagged.update(eventtime, temp if temp and temp > 0 else None)
+        self._bed_lagged.update(eventtime, self._get_bed_temperature())
+        return eventtime + 5.0
+
+    def _get_compensation_temperatures(self) -> Tuple[Optional[float], Optional[float]]:
+        """Coil and bed temperature in the form the active model expects."""
+        if self._temp_comp is None or self._temp_comp.coeff.bed is None:
+            return self._get_coil_temperature(), None
+        return (
+            self._coil_lagged.value or self._get_coil_temperature(),
+            self._bed_lagged.value or self._get_bed_temperature(),
+        )
 
     def _get_trapq_position(self, print_time: float) -> Tuple[Tuple[float, float, float], float]:
         ffi_main, ffi_lib = chelper.get_ffi()
@@ -2848,7 +2874,8 @@ class ProbeEddy:
                 temp = self._get_coil_temperature()
                 bed = self._get_bed_temperature()
                 if freq is not None and temp is not None and bed is not None:
-                    data[height].append((freq, temp, bed))
+                    data[height].append((freq, temp, bed, self._coil_lagged.value or temp,
+                                         self._bed_lagged.value or bed, reactor.monotonic()))
         return temp
 
     def _store_temperature_samples(self, data_per_height: dict, cooling: dict):
@@ -3009,13 +3036,16 @@ class ProbeEddy:
         self._log_msg("Fitting temperature compensation model...")
         ref_freq = fmap.get_reference_frequency()
         # No correction at the end of the heat-up, which is closest to printing
-        _, ref_temp, ref_bed = data_per_height[heights[0]][-1]
-
         if self._temp_comp_sensor is not None and cooldown:
-            samples = {h: data_per_height[h] + cooling[h] for h in heights}
-            coeff = fit_bed_temperature_model(samples, ref_freq, ref_temp, ref_bed)
+            samples = {h: [(s[0], s[3], s[4]) for s in data_per_height[h] + cooling[h]] for h in heights}
+            ref_temp, ref_bed = data_per_height[heights[0]][-1][3:5]
+            coeff = fit_bed_temperature_model(
+                samples, ref_freq, ref_temp, ref_bed,
+                self._coil_lagged.time_constant, self._bed_lagged.time_constant,
+            )
         else:
-            samples = data_per_height
+            samples = {h: [s[:3] for s in data_per_height[h]] for h in heights}
+            ref_temp = data_per_height[heights[0]][-1][1]
             coeff = fit_temperature_model(samples, ref_freq, ref_temp)
         if coeff is None:
             raise self._printer.command_error(

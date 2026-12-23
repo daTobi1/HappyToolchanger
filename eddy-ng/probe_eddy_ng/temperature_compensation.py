@@ -35,6 +35,36 @@ class TempCompCoefficients:
     # None for models fitted without it.
     bed: Optional[float] = None
     ref_bed_temperature: float = 0.0
+    # Time constants (s) of the LaggedTemperature the model was fitted against
+    coil_lag: float = 0.0
+    bed_lag: float = 0.0
+
+
+# The frequency follows the thermistors late: the probe and its mount warm up
+# more slowly than the thermistor, the plate a little later than the heater.
+# Determined from heat-up and cool-down runs at 90C and 105C bed. The result is
+# not sensitive to them, a factor of 1.5 either way changes little.
+COIL_LAG = 900.0
+BED_LAG = 120.0
+
+
+class LaggedTemperature:
+    """First order low-pass of a temperature, fed at irregular times."""
+
+    def __init__(self, time_constant: float):
+        self.time_constant = time_constant
+        self.value: Optional[float] = None
+        self._last_time = 0.0
+
+    def update(self, eventtime: float, temp: Optional[float]):
+        if temp is None:
+            return
+        if self.value is None:
+            self.value = temp
+        else:
+            dt = max(0.0, eventtime - self._last_time)
+            self.value += (temp - self.value) * (1.0 - math.exp(-dt / self.time_constant))
+        self._last_time = eventtime
 
 
 def _param_linear(freq_offset: float, slope: float, intercept: float) -> float:
@@ -143,6 +173,8 @@ def fit_bed_temperature_model(
     ref_frequency: float,
     ref_temperature: float,
     ref_bed_temperature: float,
+    coil_lag: float = COIL_LAG,
+    bed_lag: float = BED_LAG,
 ) -> Optional[TempCompCoefficients]:
     """Fit a model that is linear in the coil and in the bed temperature.
 
@@ -150,9 +182,10 @@ def fit_bed_temperature_model(
     reading the frequency differs by several hundred Hz between heating up
     and cooling down. That difference is about the same at all heights.
 
-    data_per_height maps the height to (frequency, coil, bed) samples, taken
-    while heating and while cooling, or the two temperatures cannot be told
-    apart. Returns None if they cannot.
+    data_per_height maps the height to (frequency, coil, bed) samples with the
+    temperatures lagged by coil_lag and bed_lag, taken while heating and while
+    cooling, or the two temperatures cannot be told apart. Returns None if
+    they cannot.
     """
     import numpy as np
 
@@ -181,6 +214,7 @@ def fit_bed_temperature_model(
         a_a=0.0, a_b=0.0, b_a=float(slope), b_b=float(intercept),
         ref_frequency=ref_frequency, ref_temperature=ref_temperature,
         bed=float(solution[2 * n]), ref_bed_temperature=ref_bed_temperature,
+        coil_lag=coil_lag, bed_lag=bed_lag,
     )
 
 
@@ -332,17 +366,11 @@ def load_temp_comp_from_config(config) -> Optional[TempCompCoefficients]:
         return None
     try:
         vals = [float(v.strip()) for v in cal_str.split(",")]
-        if len(vals) not in (6, 8):
-            logger.error("temperature_compensation needs 6 or 8 values, got %d",
+        if len(vals) not in (6, 10):
+            logger.error("temperature_compensation needs 6 or 10 values, got %d",
                          len(vals))
             return None
-        return TempCompCoefficients(
-            a_a=vals[0], a_b=vals[1],
-            b_a=vals[2], b_b=vals[3],
-            ref_frequency=vals[4], ref_temperature=vals[5],
-            bed=vals[6] if len(vals) == 8 else None,
-            ref_bed_temperature=vals[7] if len(vals) == 8 else 0.0,
-        )
+        return TempCompCoefficients(*vals)  # in the order they are saved
     except Exception as e:
         logger.error("Failed to parse temperature_compensation: %s", e)
         return None
@@ -357,5 +385,6 @@ def save_temp_comp_to_config(configfile, section: str,
         f"{coeff.ref_frequency:.6f}", f"{coeff.ref_temperature:.3f}",
     ]
     if coeff.bed is not None:
-        vals += [f"{coeff.bed:.10e}", f"{coeff.ref_bed_temperature:.3f}"]
+        vals += [f"{coeff.bed:.10e}", f"{coeff.ref_bed_temperature:.3f}",
+                 f"{coeff.coil_lag:.1f}", f"{coeff.bed_lag:.1f}"]
     configfile.set(section, "temperature_compensation", ",".join(vals))

@@ -121,15 +121,15 @@ class ProbeEddySampler:
         if self._temp_comp is None:
             return 0.0
         try:
-            return self.eddy._get_coil_temperature() or 0.0
+            return self.eddy._get_compensation_temperatures()[0] or 0.0
         except Exception:
             return 0.0
 
     def _get_bed_temp(self) -> Optional[float]:
         """Bed temperature, if the temp comp model uses it."""
-        if self._temp_comp is None or self._temp_comp.coeff.bed is None:
+        if self._temp_comp is None:
             return None
-        return self.eddy._get_bed_temperature()
+        return self.eddy._get_compensation_temperatures()[1]
 
     def _get_ref_temp(self) -> float:
         """Get reference temperature from temp comp model."""

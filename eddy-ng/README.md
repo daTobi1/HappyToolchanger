@@ -755,7 +755,7 @@ The procedure:
 1. Cools the coil down to `MIN_TEMP` if needed (heaters off, part fan and `[htc_heater_fan]` on). After 20 minutes a warmer start is accepted.
 2. Heats the bed to `BED_TEMP` (fans off) and moves the coil through 1, 2 and 3 mm in turn, collecting frequency-temperature pairs up to `MAX_TEMP`
 3. Switches the bed off and keeps measuring for `COOLDOWN` minutes. At the same coil temperature the frequency differs between heating and cooling, so the coil alone does not describe the drift.
-4. Fits a model with the coil and the bed temperature and reports the drift without and with it. A model that does not reduce the drift is rejected.
+4. Fits a model with the coil and the bed temperature, both delayed (the probe warms up more slowly than its thermistor), and reports the drift without and with it. A model that does not reduce the drift is rejected.
 5. Saves the model. Run `SAVE_CONFIG` to persist.
 
 **This takes about an hour**, longer if the printer is still warm. Do not touch the printer during calibration.

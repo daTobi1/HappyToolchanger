@@ -223,12 +223,16 @@ def temp_run(start, top, noise_only=False, **params):
         to = max(to, clock[0] + 0.05)
         dt, clock[0] = to - clock[0], to
         goal, tau = (top, 500.0) if st["bed"] else (25.0, 900.0)
+        e._coil_lagged.update(to, st["t"])
+        e._bed_lagged.update(to, st["b"])
         st["b"] += (max(st["bed"], 25.0) - st["b"]) * (1 - pow(2.718281828, -dt / (60.0 if st["bed"] else 900.0)))
         st["t"] += (goal - st["t"]) * (1 - pow(2.718281828, -dt / tau))
 
     e._reactor = types.SimpleNamespace(monotonic=lambda: clock[0], pause=advance)
     e._get_coil_temperature = lambda: st["t"]
     e._get_bed_temperature = lambda: st["b"]
+    tc = importlib.import_module("probe_eddy_ng.temperature_compensation")
+    e._coil_lagged, e._bed_lagged = tc.LaggedTemperature(tc.COIL_LAG), tc.LaggedTemperature(tc.BED_LAG)
 
     def script(c):
         s.scripts.append(c)
@@ -260,10 +264,10 @@ def temp_run(start, top, noise_only=False, **params):
     base = lambda z: 3.2e6 - 20000.0 * z
 
     def freq():
-        t = st["t"]
         if noise_only:
             return base(s.pos[2])
-        return base(s.pos[2]) + 8.0 * s.pos[2] * (t - 60.0) + 15.0 * (st["b"] - 90.0)
+        t, b = e._coil_lagged.value, e._bed_lagged.value
+        return base(s.pos[2]) + 8.0 * s.pos[2] * (t - 60.0) + 15.0 * (b - 90.0)
 
     e._dc_to_fmap = {16: types.SimpleNamespace(
         calibrated=lambda: True, get_reference_frequency=lambda: base(0.0),
@@ -291,7 +295,7 @@ check("Temperaturlauf: Luefter vor dem Messen aus",
 
 s, st, msg, minutes = temp_run(25, 65)
 vals = [float(v) for v in s.saved["temperature_compensation"].split(",")]
-check("Temperaturlauf: Bett- und Spulenanteil werden getrennt erkannt", len(vals) == 8 and abs(vals[6] - 15.0) < 0.5, vals)
+check("Temperaturlauf: Bett- und Spulenanteil werden getrennt erkannt", len(vals) == 10 and abs(vals[6] - 15.0) < 0.5, vals)
 tc = importlib.import_module("probe_eddy_ng.temperature_compensation")
 loaded = tc.load_temp_comp_from_config(types.SimpleNamespace(get=lambda k, d=None: s.saved["temperature_compensation"]))
 model = tc.TemperatureCompensationModel(loaded)
@@ -300,6 +304,23 @@ z = lambda t, b: 3.16e6 + 16.0 * (t - 60.0) + 15.0 * (b - 90.0)
 got = model.compensate(z(45, 70), 45.0, loaded.ref_temperature, 70.0)
 check("Modell: gespeichert, geladen, kompensiert auf den Bezugspunkt",
       abs(got - z(loaded.ref_temperature, loaded.ref_bed_temperature)) < 20.0, got)
+check("Modell: Zeitkonstanten gespeichert", (loaded.coil_lag, loaded.bed_lag) == (tc.COIL_LAG, tc.BED_LAG), loaded)
+lag = tc.LaggedTemperature(900.0)
+lag.update(0.0, 20.0)
+lag.update(900.0, 120.0)
+lag.update(901.0, None)
+check("Nachlauf: nach einer Zeitkonstante 63 %, Aussetzer aendern nichts", abs(lag.value - 83.2) < 0.1, lag.value)
+sens = types.SimpleNamespace(get_temp=lambda t: (50.0, 0.0))
+e = pm.ProbeEddy.__new__(pm.ProbeEddy)
+e._printer = types.SimpleNamespace(lookup_object=lambda n, d=None: sens)
+e._reactor = types.SimpleNamespace(monotonic=lambda: 0.0)
+e._tracked_sensor = sens
+e._temp_comp_sensor, e._temp_comp = "temperature_sensor btt_eddy", tc.TemperatureCompensationModel(loaded)
+e._coil_lagged, e._bed_lagged = tc.LaggedTemperature(900.0), tc.LaggedTemperature(120.0)
+check("Nachlauf: Zeitgeber fuellt beide Werte", e._track_temperatures(10.0) == 15.0 and e._get_compensation_temperatures() == (50.0, 50.0))
+e._coil_lagged.value = 30.0
+e._temp_comp = tc.TemperatureCompensationModel(tc.load_temp_comp_from_config(types.SimpleNamespace(get=lambda k, d=None: "0,0,0,10,3200000,60")))
+check("Nachlauf: altes Modell bekommt weiter den direkten Fuehlerwert", e._get_compensation_temperatures() == (50.0, None))
 old = tc.load_temp_comp_from_config(types.SimpleNamespace(get=lambda k, d=None: "0,0,0,10,3200000,60"))
 check("Modell: 6 alte Werte gelten weiter, ohne Bett",
       old.bed is None and abs(tc.TemperatureCompensationModel(old).compensate(3.1e6, 50.0, 60.0, 20.0) - 3.1001e6) < 1e-3, old)
