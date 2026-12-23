@@ -198,8 +198,10 @@ class DockTune:
         self.gcode.run_script_from_command("G28")
         if self.printer.lookup_object('quad_gantry_level', None) is not None:
             self.gcode.run_script_from_command("QUAD_GANTRY_LEVEL")
-            # Alle Achsen: nach dem Leveln lag Y am 350er um 0,11 bis
-            # 0,16 mm anders als beim Homen davor, ohne Leveln um 0,01 mm.
+            # Alle Achsen, damit X/Y und Z vom gelevelten Portal stammen.
+            # (Der Y-Sprung von 0,11 bis 0,16 mm am 350er kam nicht vom
+            # Leveln: Y landete je nach X-Position beim Start anders. Seit
+            # 23.12.2026 homt homing.cfg deshalb zweimal.)
             self._lower_for_homing()
             self.gcode.run_script_from_command("G28")
 
