@@ -217,16 +217,18 @@ def temp_run(start, top, noise_only=False, **params):
     s = make(spread(0))
     e = s.e
     clock[0] = 0.0
-    st = {"t": start, "bed": 0, "last": 0.0, "fan": [], "z": []}
+    st = {"t": start, "b": 25.0, "bed": 0, "last": 0.0, "fan": [], "z": []}
 
     def advance(to):
         to = max(to, clock[0] + 0.05)
         dt, clock[0] = to - clock[0], to
         goal, tau = (top, 500.0) if st["bed"] else (25.0, 900.0)
+        st["b"] += (max(st["bed"], 25.0) - st["b"]) * (1 - pow(2.718281828, -dt / (60.0 if st["bed"] else 900.0)))
         st["t"] += (goal - st["t"]) * (1 - pow(2.718281828, -dt / tau))
 
     e._reactor = types.SimpleNamespace(monotonic=lambda: clock[0], pause=advance)
     e._get_coil_temperature = lambda: st["t"]
+    e._get_bed_temperature = lambda: st["b"]
 
     def script(c):
         s.scripts.append(c)
@@ -261,7 +263,7 @@ def temp_run(start, top, noise_only=False, **params):
         t = st["t"]
         if noise_only:
             return base(s.pos[2])
-        return base(s.pos[2]) + 0.4 * (t - 110.0) ** 2 * (1 + 0.05 * s.pos[2])
+        return base(s.pos[2]) + 8.0 * s.pos[2] * (t - 60.0) + 15.0 * (st["b"] - 90.0)
 
     e._dc_to_fmap = {16: types.SimpleNamespace(
         calibrated=lambda: True, get_reference_frequency=lambda: base(0.0),
@@ -275,7 +277,7 @@ s, st, msg, minutes = temp_run(25, 65)
 check("Temperaturlauf: kalt gestartet, ohne Abkuehlen", msg is None and "M106 S255" not in "\n".join(s.scripts), (msg, s.scripts))
 check("Temperaturlauf: Modell und Sensor gespeichert",
       "temperature_compensation" in s.saved and s.saved.get("temperature_compensation_sensor") == "temperature_sensor btt_eddy", s.saved)
-check("Temperaturlauf: ein Aufheizen, nicht drei", "\n".join(s.scripts).count("M140 S90") == 1 and minutes < 60, (minutes, s.scripts))
+check("Temperaturlauf: ein Aufheizen, nicht drei", "\n".join(s.scripts).count("M140 S90") == 1 and minutes < 75, (minutes, s.scripts))
 check("Temperaturlauf: alle Hoehen, nie unter 1 mm", {1.0, 2.0, 3.0} <= set(st["z"]) and min(st["z"]) == 1.0, set(st["z"]))
 check("Temperaturlauf: am Ende vom Bett weg, Heizungen aus", st["z"][-1] == 50.0 and st["bed"] == 0, (st["z"][-3:], st["bed"]))
 
@@ -286,6 +288,26 @@ check("Temperaturlauf: warm gestartet, beide Luefter beim Abkuehlen",
 check("Temperaturlauf: Luefter vor dem Messen aus",
       joined.index("SET_HEATER_FAN FAN=T0_hotend_fan RESET=1") < joined.index("M140 S90")
       and joined.index("M106 S0") < joined.index("M140 S90"), s.scripts)
+
+s, st, msg, minutes = temp_run(25, 65)
+vals = [float(v) for v in s.saved["temperature_compensation"].split(",")]
+check("Temperaturlauf: Bett- und Spulenanteil werden getrennt erkannt", len(vals) == 8 and abs(vals[6] - 15.0) < 0.5, vals)
+tc = importlib.import_module("probe_eddy_ng.temperature_compensation")
+loaded = tc.load_temp_comp_from_config(types.SimpleNamespace(get=lambda k, d=None: s.saved["temperature_compensation"]))
+model = tc.TemperatureCompensationModel(loaded)
+# 2 mm, Spule 45, Bett 70: gemessen gegen den Wert am Bezugspunkt des Modells
+z = lambda t, b: 3.16e6 + 16.0 * (t - 60.0) + 15.0 * (b - 90.0)
+got = model.compensate(z(45, 70), 45.0, loaded.ref_temperature, 70.0)
+check("Modell: gespeichert, geladen, kompensiert auf den Bezugspunkt",
+      abs(got - z(loaded.ref_temperature, loaded.ref_bed_temperature)) < 20.0, got)
+old = tc.load_temp_comp_from_config(types.SimpleNamespace(get=lambda k, d=None: "0,0,0,10,3200000,60"))
+check("Modell: 6 alte Werte gelten weiter, ohne Bett",
+      old.bed is None and abs(tc.TemperatureCompensationModel(old).compensate(3.1e6, 50.0, 60.0, 20.0) - 3.1001e6) < 1e-3, old)
+same = {h: [(3.2e6 + t, t, t) for t in range(30, 60)] for h in (1.0, 2.0)}
+check("Modell: Bett und Spule gleichlaufend -> kein Modell", tc.fit_bed_temperature_model(same, 3.2e6, 60.0, 60.0) is None)
+s, st, msg, minutes = temp_run(25, 65, COOLDOWN=0)
+check("Temperaturlauf: COOLDOWN=0 misst nur beim Aufheizen, altes Modell",
+      msg is None and len(s.saved["temperature_compensation"].split(",")) == 6 or bool(msg) and not s.saved, (msg, s.saved))
 
 s, st, msg, minutes = temp_run(25, 65, COOLDOWN=60)
 joined = "\n".join(s.scripts)

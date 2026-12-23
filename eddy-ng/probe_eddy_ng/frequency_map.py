@@ -497,11 +497,12 @@ class ProbeEddyFrequencyMap:
         temp_comp: Optional[TemperatureCompensationModel] = None,
         current_temp: float = 0.0,
         ref_temp: float = 0.0,
+        bed_temp: Optional[float] = None,
     ) -> float:
         if self._ftoh is None:
             raise self._eddy._printer.command_error("Calling freq_to_height on uncalibrated map")
         if temp_comp is not None and current_temp > 0.0 and ref_temp > 0.0:
-            freq = temp_comp.compensate(freq, current_temp, ref_temp)
+            freq = temp_comp.compensate(freq, current_temp, ref_temp, bed_temp)
         invfreq = 1.0 / freq
         if self._ftoh_high is not None and invfreq < self._ftoh.domain[0]:
             return float(self._ftoh_high(invfreq))
@@ -513,11 +514,12 @@ class ProbeEddyFrequencyMap:
         temp_comp: Optional[TemperatureCompensationModel] = None,
         current_temp: float = 0.0,
         ref_temp: float = 0.0,
+        bed_temp: Optional[float] = None,
     ) -> np.array:
         if self._ftoh is None:
             raise self._eddy._printer.command_error("Calling freqs_to_heights on uncalibrated map")
         if temp_comp is not None and current_temp > 0.0 and ref_temp > 0.0:
-            freqs = np.array([temp_comp.compensate(f, current_temp, ref_temp) for f in freqs])
+            freqs = np.array([temp_comp.compensate(f, current_temp, ref_temp, bed_temp) for f in freqs])
         invfreqs = 1.0 / freqs
         if self._ftoh_high is not None:
             heights = np.zeros(len(invfreqs))

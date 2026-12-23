@@ -31,6 +31,10 @@ class TempCompCoefficients:
     b_b: float
     ref_frequency: float  # baseline frequency at calibration
     ref_temperature: float  # temperature at calibration
+    # Frequency change per degree of the bed, on top of the coil temperature.
+    # None for models fitted without it.
+    bed: Optional[float] = None
+    ref_bed_temperature: float = 0.0
 
 
 def _param_linear(freq_offset: float, slope: float, intercept: float) -> float:
@@ -48,8 +52,15 @@ class TemperatureCompensationModel:
         self.coeff = coefficients
 
     def compensate(self, frequency: float, temp_source: float,
-                   temp_target: float) -> float:
-        """Adjust frequency from temp_source to temp_target."""
+                   temp_target: float,
+                   bed_temp: Optional[float] = None) -> float:
+        """Adjust frequency from temp_source to temp_target.
+
+        A model with a bed term also moves it from bed_temp to the bed
+        temperature it was fitted for.
+        """
+        if self.coeff.bed is not None:
+            return self._compensate_bed(frequency, temp_source - temp_target, bed_temp)
         if abs(temp_source - temp_target) < 0.1:
             return frequency
 
@@ -72,6 +83,14 @@ class TemperatureCompensationModel:
         return self._compensate_linear(
             frequency, param_a, param_b, temp_source, temp_target
         )
+
+    def _compensate_bed(self, frequency: float, temp_offset: float,
+                        bed_temp: Optional[float]) -> float:
+        # measured = f + (b_a * (f - ref) + b_b) * dT + bed * dBed, solved for f
+        c = self.coeff
+        bed_offset = 0.0 if bed_temp is None else bed_temp - c.ref_bed_temperature
+        shift = frequency - c.ref_frequency - c.b_b * temp_offset - c.bed * bed_offset
+        return c.ref_frequency + shift / (1.0 + c.b_a * temp_offset)
 
     def _compensate_quadratic(self, frequency: float, freq_offset: float,
                               param_a: float, param_b: float,
@@ -117,6 +136,52 @@ class TemperatureCompensationModel:
         param_c = frequency - param_a * temp_source ** 2 - param_b * temp_source
         # Apply at target temperature
         return param_a * temp_target ** 2 + param_b * temp_target + param_c
+
+
+def fit_bed_temperature_model(
+    data_per_height: dict,
+    ref_frequency: float,
+    ref_temperature: float,
+    ref_bed_temperature: float,
+) -> Optional[TempCompCoefficients]:
+    """Fit a model that is linear in the coil and in the bed temperature.
+
+    The coil's thermistor alone does not describe the drift: at the same
+    reading the frequency differs by several hundred Hz between heating up
+    and cooling down. That difference is about the same at all heights.
+
+    data_per_height maps the height to (frequency, coil, bed) samples, taken
+    while heating and while cooling, or the two temperatures cannot be told
+    apart. Returns None if they cannot.
+    """
+    import numpy as np
+
+    n = len(data_per_height)
+    if n < 2 or any(len(s) < 15 for s in data_per_height.values()):
+        logger.error("Not enough samples for the temperature model")
+        return None
+
+    # Per height a base frequency and a coil factor, one bed factor for all
+    rows, freqs = [], []
+    for i, (_, samples) in enumerate(sorted(data_per_height.items())):
+        s = np.array(samples, dtype=float)
+        x = np.zeros((len(s), 2 * n + 1))
+        x[:, i] = 1.0
+        x[:, n + i] = s[:, 1] - ref_temperature
+        x[:, 2 * n] = s[:, 2] - ref_bed_temperature
+        rows.append(x)
+        freqs.append(s[:, 0] - ref_frequency)
+    solution, _, rank, _ = np.linalg.lstsq(np.vstack(rows), np.concatenate(freqs), rcond=None)
+    if rank < 2 * n + 1:
+        logger.error("Coil and bed temperature changed together, cannot separate them")
+        return None
+
+    slope, intercept = np.polyfit(solution[:n], solution[n:2 * n], 1)
+    return TempCompCoefficients(
+        a_a=0.0, a_b=0.0, b_a=float(slope), b_b=float(intercept),
+        ref_frequency=ref_frequency, ref_temperature=ref_temperature,
+        bed=float(solution[2 * n]), ref_bed_temperature=ref_bed_temperature,
+    )
 
 
 def fit_temperature_model(
@@ -267,14 +332,16 @@ def load_temp_comp_from_config(config) -> Optional[TempCompCoefficients]:
         return None
     try:
         vals = [float(v.strip()) for v in cal_str.split(",")]
-        if len(vals) != 6:
-            logger.error("temperature_compensation needs 6 values, got %d",
+        if len(vals) not in (6, 8):
+            logger.error("temperature_compensation needs 6 or 8 values, got %d",
                          len(vals))
             return None
         return TempCompCoefficients(
             a_a=vals[0], a_b=vals[1],
             b_a=vals[2], b_b=vals[3],
             ref_frequency=vals[4], ref_temperature=vals[5],
+            bed=vals[6] if len(vals) == 8 else None,
+            ref_bed_temperature=vals[7] if len(vals) == 8 else 0.0,
         )
     except Exception as e:
         logger.error("Failed to parse temperature_compensation: %s", e)
@@ -284,9 +351,11 @@ def load_temp_comp_from_config(config) -> Optional[TempCompCoefficients]:
 def save_temp_comp_to_config(configfile, section: str,
                              coeff: TempCompCoefficients):
     """Save temperature compensation to printer config."""
-    val = ",".join([
+    vals = [
         f"{coeff.a_a:.10e}", f"{coeff.a_b:.10e}",
         f"{coeff.b_a:.10e}", f"{coeff.b_b:.10e}",
         f"{coeff.ref_frequency:.6f}", f"{coeff.ref_temperature:.3f}",
-    ])
-    configfile.set(section, "temperature_compensation", val)
+    ]
+    if coeff.bed is not None:
+        vals += [f"{coeff.bed:.10e}", f"{coeff.ref_bed_temperature:.3f}"]
+    configfile.set(section, "temperature_compensation", ",".join(vals))

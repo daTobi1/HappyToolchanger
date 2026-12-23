@@ -46,7 +46,7 @@ from .alpha_beta_filter import AlphaBetaFilter
 from .axis_twist import AxisTwist, AxisTwistModel, compute_axis_twist, reachable_range
 from .temperature_compensation import (
     TemperatureCompensationModel, TempCompCoefficients,
-    fit_temperature_model, load_temp_comp_from_config,
+    fit_bed_temperature_model, fit_temperature_model, load_temp_comp_from_config,
     save_temp_comp_to_config,
 )
 from .backlash import estimate_backlash, BacklashResult
@@ -2846,8 +2846,9 @@ class ProbeEddy:
                 reactor.pause(reactor.monotonic() + 0.25)
                 freq = sampler.get_last_freq()
                 temp = self._get_coil_temperature()
-                if freq is not None and temp is not None:
-                    data[height].append((freq, temp))
+                bed = self._get_bed_temperature()
+                if freq is not None and temp is not None and bed is not None:
+                    data[height].append((freq, temp, bed))
         return temp
 
     def _store_temperature_samples(self, data_per_height: dict, cooling: dict):
@@ -2864,15 +2865,14 @@ class ProbeEddy:
             self._log_warning(f"Could not store the samples: {e}")
 
     def _temperature_drift(self, fmap, samples, model=None, ref_temp=0.0) -> float:
-        """Apparent height change in mm over the measured temperatures."""
-        samples = sorted(samples, key=lambda s: s[1])
-        size = max(1, len(samples) // 8)
+        """Apparent height change in mm over the measurement, samples in the order taken."""
+        size = max(1, len(samples) // 16)
         heights = []
         for i in range(0, len(samples) - size + 1, size):
             chunk = samples[i:i + size]
-            freq = float(np.median([f for f, _ in chunk]))
+            freq, temp, bed = (float(np.median(v)) for v in zip(*chunk))
             if model is not None:
-                freq = model.compensate(freq, float(np.median([t for _, t in chunk])), ref_temp)
+                freq = model.compensate(freq, temp, ref_temp, bed)
             heights.append(fmap.freq_to_height(freq))
         return max(heights) - min(heights)
 
@@ -2897,9 +2897,9 @@ class ProbeEddy:
         max_temp = gcmd.get_float("MAX_TEMP", 60.0, minval=50.0)
         bed_temp = gcmd.get_float("BED_TEMP", 90.0, minval=80.0)
         use_hotend_fan = gcmd.get_int("HOTEND_FAN", 0) == 1
-        # Diagnosis: keep measuring for up to this many minutes with the bed off.
-        # Only stored with the samples, not used for the model.
-        cooldown = gcmd.get_float("COOLDOWN", 0.0, minval=0.0, maxval=180.0)
+        # Keep measuring for up to this many minutes with the bed off. Without
+        # it the influence of the bed cannot be told from that of the coil.
+        cooldown = gcmd.get_float("COOLDOWN", 25.0, minval=0.0, maxval=180.0)
         heights = [1.0, 2.0, 3.0]
 
         if max_temp < min_temp + 15:
@@ -2996,7 +2996,7 @@ class ProbeEddy:
         # Off the hot bed before the fit and the restart
         toolhead.manual_move([None, None, 50.0], self.params.lift_speed)
 
-        temps = [t for _, t in data_per_height[heights[0]]]
+        temps = [s[1] for s in data_per_height[heights[0]]]
         if not temps or max(temps) - min(temps) < 10.0:
             raise self._printer.command_error(
                 "The coil warmed up by less than 10C during the measurement, "
@@ -3008,9 +3008,15 @@ class ProbeEddy:
         # Fit model
         self._log_msg("Fitting temperature compensation model...")
         ref_freq = fmap.get_reference_frequency()
-        ref_temp = self._get_coil_temperature() or 25.0
+        # No correction at the end of the heat-up, which is closest to printing
+        _, ref_temp, ref_bed = data_per_height[heights[0]][-1]
 
-        coeff = fit_temperature_model(data_per_height, ref_freq, ref_temp)
+        if self._temp_comp_sensor is not None and cooldown:
+            samples = {h: data_per_height[h] + cooling[h] for h in heights}
+            coeff = fit_bed_temperature_model(samples, ref_freq, ref_temp, ref_bed)
+        else:
+            samples = data_per_height
+            coeff = fit_temperature_model(samples, ref_freq, ref_temp)
         if coeff is None:
             raise self._printer.command_error(
                 "Temperature model fitting failed. "
@@ -3019,8 +3025,8 @@ class ProbeEddy:
 
         # A model that does not reduce the drift it was fitted to is worse than none
         model = TemperatureCompensationModel(coeff)
-        before = max(self._temperature_drift(fmap, s) for s in data_per_height.values())
-        after = max(self._temperature_drift(fmap, s, model, ref_temp) for s in data_per_height.values())
+        before = max(self._temperature_drift(fmap, s) for s in samples.values())
+        after = max(self._temperature_drift(fmap, s, model, ref_temp) for s in samples.values())
         self._log_msg(
             f"Drift over {min(temps):.0f}-{max(temps):.0f}C: {before:.3f} mm without, "
             f"{after:.3f} mm with compensation"
@@ -3289,6 +3295,10 @@ class ProbeEddy:
                 return None
             temp = sensor.get_temp(eventtime)[0]
             return float(temp) if temp and temp > 0 else None
+        return self._get_bed_temperature()
+
+    def _get_bed_temperature(self) -> Optional[float]:
+        eventtime = self._reactor.monotonic()
         # Try heater_bed
         try:
             heater = self._printer.lookup_object("heater_bed", None)
@@ -3297,7 +3307,7 @@ class ProbeEddy:
                 if temp is not None and temp > 0:
                     return float(temp)
         except Exception as e:
-            logging.debug(f"_get_coil_temperature heater_bed failed: {e}")
+            logging.debug(f"_get_bed_temperature heater_bed failed: {e}")
 
         # Try heaters module (covers renamed heaters)
         try:
@@ -3309,7 +3319,7 @@ class ProbeEddy:
                         if temp is not None and temp > 0:
                             return float(temp)
         except Exception as e:
-            logging.debug(f"_get_coil_temperature heaters failed: {e}")
+            logging.debug(f"_get_bed_temperature heaters failed: {e}")
 
         return None
 

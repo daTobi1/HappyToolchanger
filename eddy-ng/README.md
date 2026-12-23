@@ -78,7 +78,7 @@ eddy-ng adds accurate Z-offset setting by physically making contact with the bui
 - **Klipper + Kalico compatible** -- auto-detects and adapts to both firmware forks
 
 ### Advanced (Cartographer-inspired)
-- **Temperature compensation** -- quadratic drift model, calibrated across multiple heights
+- **Temperature compensation** -- drift model for coil and bed temperature, calibrated across multiple heights
 - **Named calibration models** -- save/load/switch calibrations for different build plates
 - **Advanced mesh path algorithms** -- snake, alternating snake, spiral, random traversal
 - **Multi-pass mesh scanning** -- multiple passes with median averaging for higher accuracy
@@ -594,7 +594,7 @@ y_offset: -22.0
 # temperature_compensation_sensor: (auto-saved)
 ```
 
-The calibration uses the thermistor on the probe's own MCU (a `[temperature_sensor]` whose pin belongs to `i2c_mcu`). Models calibrated before that option existed are based on the bed temperature and keep working that way until you calibrate again.
+The calibration uses the thermistor on the probe's own MCU (a `[temperature_sensor]` whose pin belongs to `i2c_mcu`). Models calibrated before that option existed are based on the bed temperature, and models with 6 values do not contain the bed term. Both keep working that way until you calibrate again.
 
 ### Axis Twist Compensation
 
@@ -741,7 +741,7 @@ Run `SAVE_CONFIG` afterwards.
 Calibrates a temperature drift compensation model. Requires scipy.
 
 ```
-PROBE_EDDY_NG_TEMPERATURE_CALIBRATE [MIN_TEMP=40] [MAX_TEMP=60] [BED_TEMP=90]
+PROBE_EDDY_NG_TEMPERATURE_CALIBRATE [MIN_TEMP=40] [MAX_TEMP=60] [BED_TEMP=90] [COOLDOWN=25]
 ```
 
 | Parameter | Default | Description |
@@ -749,14 +749,16 @@ PROBE_EDDY_NG_TEMPERATURE_CALIBRATE [MIN_TEMP=40] [MAX_TEMP=60] [BED_TEMP=90]
 | `MIN_TEMP` | `40` | Start collecting data at this temperature (C) |
 | `MAX_TEMP` | `60` | Stop collecting data at this temperature (C) |
 | `BED_TEMP` | `90` | Bed heater target temperature (C) |
+| `COOLDOWN` | `25` | Minutes to keep measuring with the bed off, at most until the coil is down to `MIN_TEMP` + 5 |
 
 The procedure:
 1. Cools the coil down to `MIN_TEMP` if needed (heaters off, part fan and `[htc_heater_fan]` on). After 20 minutes a warmer start is accepted.
 2. Heats the bed to `BED_TEMP` (fans off) and moves the coil through 1, 2 and 3 mm in turn, collecting frequency-temperature pairs up to `MAX_TEMP`
-3. Fits a quadratic compensation model and reports the drift without and with it. A model that does not reduce the drift is rejected.
-4. Saves the model. Run `SAVE_CONFIG` to persist.
+3. Switches the bed off and keeps measuring for `COOLDOWN` minutes. At the same coil temperature the frequency differs between heating and cooling, so the coil alone does not describe the drift.
+4. Fits a model with the coil and the bed temperature and reports the drift without and with it. A model that does not reduce the drift is rejected.
+5. Saves the model. Run `SAVE_CONFIG` to persist.
 
-**This takes about 30 minutes**, longer if the printer is still warm. Do not touch the printer during calibration.
+**This takes about an hour**, longer if the printer is still warm. Do not touch the printer during calibration.
 
 Once calibrated, temperature compensation is applied automatically to all probe readings.
 
@@ -876,7 +878,7 @@ Then run each macro in order. After each `SAVE_CONFIG` restart, Klipper tells yo
 
 | Step | Macro | What it does | Time |
 |------|-------|-------------|------|
-| 5/6 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | about 30 min |
+| 5/6 | `EDDYNG_CAL_TEMP` | Temperature compensation (requires scipy) | about 1 h |
 | 6/6 | `EDDYNG_CAL_TWIST` | Measure axis twist (save with `EDDYNG_CAL_TWIST_SAVE`) | automatic |
 
 > **Note:** Step 1 requires manual interaction (lowering the nozzle with `TESTZ`). All other steps are fully automatic.
@@ -964,7 +966,7 @@ Configure defaults in `_CARTO_SETTINGS` (same concept as `_EDDY_NG_SETTINGS`).
 
 After the base setup (steps 1-4), continue with steps 5-6 for best accuracy. These can also be run individually:
 
-- **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights in one heat-up (requires scipy, about 30 min).
+- **Temperature compensation (step 5):** `EDDYNG_CAL_TEMP BED_TEMP=110 MIN_TEMP=40 MAX_TEMP=70` -- calibrate temperature drift across 3 heights in one heat-up (requires scipy, about 1 h).
 - **Axis twist (step 6):** `EDDYNG_CAL_TWIST BED_TEMP=60` -- measures X and Y at print temperature after cleaning the nozzle. Changes nothing until `EDDYNG_CAL_TWIST_SAVE`.
 
 ### Before Every Print
