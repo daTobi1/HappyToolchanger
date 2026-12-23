@@ -355,3 +355,9 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   liegen in Y an der Kante. T2 mit 0,3 mm früherem Halt: Einfahrt ruhig, aber
   erster Kontakt beim Anheben 4,9 mm tiefer und rund 30-fache Energie. Deshalb
   kleinerer Schritt (0,15 mm) und Vergleich des Anhebens vorher und nachher.
+- T1 Y -8,70 auf -8,40, T2 Y -9,00 auf -8,85, je zweimal gemessen (Ende der
+  Einfahrt rund 0,04 g, Anheben so sanft wie vorher), je zwei echte Wechsel.
+- Versuch schnellerer Hub an T0 (`DOCK_XY T=0 PUSH_Y=1`, 3 und 6 mm/s): in Y nur
+  ein Rand, etwa 0,5 mm Richtung Dock, zur anderen Seite bis 0,8 mm nichts. Keine
+  Mitte, mit 6 mm/s dasselbe Bild. X bestätigt: 5,68 und 5,65. Y wird deshalb
+  weiter über den Stoß am Ende der Einfahrt eingestellt.
