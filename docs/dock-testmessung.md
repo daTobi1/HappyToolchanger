@@ -15,7 +15,8 @@ weiteren Stufen stehen in [dock-feintuning-analyse.md](dock-feintuning-analyse.m
 lässt sich vergleichen, wie sich Stoß und Neigung bei einem Versatz ändern.
 
 `DEPTH` lässt den Schlitten tiefer unter dem Tool einfahren als der normale
-Pfad (10 mm unter der Parkhöhe), höchstens 20 mm. Höher geht nicht.
+Pfad (10 mm unter der Parkhöhe), höchstens 20 mm. Höher geht nicht. Das gilt nur
+für das gemessene Tool, ein anderes montiertes behält seinen eigenen Weg.
 
 ## Einbau
 
@@ -65,6 +66,9 @@ sollen aus diesen Läufen kommen.
 ## Wie DOCK_HEIGHT rechnet
 
 - **Parkhöhe** = Schalthöhe des Tap-Sensors + `seat_margin`.
+- Geht die erste Berührung im Sensorrauschen unter, wird sie aus der Schalthöhe
+  geschätzt (`contact_gap`, 5,05 mm, an T0 des 350ers gemessen). Das setzt gleich
+  gebaute Tools voraus, den Weg danach mit `DOCK_MEASURE` prüfen.
 - **Einfahrtiefe** = Abstand von der neuen Parkhöhe bis zum ersten Kontakt
   + `entry_clearance`. Sie steht in der Config für alle Tools gemeinsam, dort
   gehört also der größte Wert aller Tools hin.
@@ -211,3 +215,8 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
   X −6,60 / −6,55 / −6,69 / −6,73 / −6,78, Y −6,51 / −6,56 / −6,60 / −6,76 /
   −6,81. Das reagiert deutlich auf den Versatz und deutet auf eine Mitte in
   Richtung Minus. `DOCK_XY` wertet seitdem diese Höhe aus statt der Energie.
+- `DOCK_HEIGHT` für T1 und T2 mit Einfahrt auf Z 340: T1 streifte am Ende (0,15 g),
+  T2 stieß an (0,33 g), der Lauf brach dort ab. Z 340 ist für beide zu tief. T1
+  schaltet 4,53 mm unter der Parkhöhe (Streuung 0,010 mm). Ihre ADXL345 rauschen
+  mit 0,035 g, der LIS2DW von T0 mit 0,008 g, die erste Berührung ist deshalb bei
+  T1 nicht messbar.

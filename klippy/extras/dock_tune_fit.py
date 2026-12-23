@@ -59,32 +59,44 @@ def deepen_path(path, depth):
 
 
 def propose_height(park_z, triggers, contacts, start_z, seated, margin,
-                   clearance, max_spread=0.2):
+                   clearance, max_spread=0.2, reference_gap=0.):
     """Parkhoehe und Einfahrtiefe aus den Messhueben.
 
     triggers/contacts: Schalthoehen des Tap-Sensors und erste Kontakte je
     Hub, relativ zur Parkhoehe. start_z: Beginn des Hubs, ebenso relativ.
     Parkhoehe = Schalthoehe plus margin. Die Tiefe zaehlt ab der neuen
-    Parkhoehe und laesst clearance bis zum ersten Kontakt."""
+    Parkhoehe und laesst clearance bis zum ersten Kontakt.
+
+    reference_gap: Abstand Kontakt - Schalten eines baugleichen Tools. Er
+    ersetzt den Kontakt, wenn der im Rauschen des Sensors untergeht: am 350er
+    rauschen ADXL345 (T1, T2) viermal so stark wie der LIS2DW von T0."""
     if not all(seated) or None in triggers:
         raise ValueError("the tool did not seat on every lift")
-    if None in contacts:
-        raise ValueError("no contact seen on at least one lift")
-    for name, values in (('switch height', triggers), ('contact', contacts)):
-        if spread(values) > max_spread:
-            raise ValueError("%s varies by %.2f mm, more than %.2f mm" % (
-                name, spread(values), max_spread))
+    if spread(triggers) > max_spread:
+        raise ValueError("switch height varies by %.2f mm, more than %.2f mm"
+                         % (spread(triggers), max_spread))
     trigger, contact = median(triggers), median(contacts)
-    if min(contacts) - start_z < 1.:
+    problem = None
+    if None in contacts:
+        problem = "no contact seen on at least one lift"
+    elif spread(contacts) > max_spread:
+        problem = "contact varies by %.2f mm, more than %.2f mm" % (
+            spread(contacts), max_spread)
+    elif contact >= trigger:
+        problem = "contact above the switch height"
+    if problem and not reference_gap:
+        raise ValueError(problem)
+    if problem:
+        contact = trigger - reference_gap
+    elif min(contacts) - start_z < 1.:
         # Die Pins koennten schon beim Losfahren angelegen haben
         raise ValueError("contact right at the start of the lift - repeat "
                          "with a larger DEPTH")
-    if contact >= trigger:
-        raise ValueError("contact above the switch height")
     new_park = trigger + margin
     return {
         'park_z': round(park_z + new_park, 2),
         'park_change': round(new_park, 2),
+        'contact_estimated': problem is not None,
         # aufrunden: im Zweifel tiefer einfahren
         'depth': math.ceil((new_park - contact + clearance) * 10. - 1e-6)
         / 10.,

@@ -537,8 +537,8 @@ prop = obj.results['1'].get('proposal', {})
 check("DOCK_HEIGHT schlaegt Parkhoehe und Tiefe vor",
       err is None and abs(prop['park_z'] - 348.9) < 0.02
       and abs(prop['depth'] - 8.2) < 0.11, (err, prop))
-check("Ablegen und Aufnehmen fahren dabei 12 mm tief",
-      sim.paths == [[(-12., -12.)] * 2] * 2, sim.paths)
+check("Nur der Weg des gemessenen Tools wird 12 mm tief",
+      sim.paths == [[(-10, -10), (-12., -12.)]] * 2, sim.paths)
 check("Pfade und Parkhoehe danach unveraendert",
       all(t.params['params_dropoff_path'] is DROP
           and t.params['params_pickup_path'] is PATH
@@ -625,6 +625,25 @@ check("Sensorausfall beim Herausziehen: zurueck, absenken, altes Tool",
       err and "accelerometer" in err and sim.on_head == 0
       and not sim.carried and sim.events[-1] == ('select', 'T0', SAFE_Y),
       err)
+
+# Werte von T1 am 350er: Kontakt im Rauschen, erst nach dem Schalten
+prop = fit.propose_height(352., [-4.520, -4.529, -4.530],
+                          [-3.3, -3.4, -3.52], -12., [True] * 3, 1.6, 1.8,
+                          reference_gap=5.05)
+check("Kontakt im Rauschen: Hoehe ueber den Tap-Sensor",
+      prop['contact_estimated'] and abs(prop['park_z'] - 349.07) < 0.011
+      and 8.4 < prop['depth'] < 8.6, prop)
+sim, obj, tmp = setup()
+want = {n: dict(t.params) for n, t in sim.tc.tools.items()}
+seen = []
+real_run = obj._run_measurement
+obj._run_measurement = lambda *a: (seen.append(
+    {n: dict(t.params) for n, t in sim.tc.tools.items()}), real_run(*a))[1]
+err = error_of(obj.cmd_DOCK_MEASURE, Gcmd(sim, T=1, DEPTH=12.))
+check("DEPTH aendert nur den Weg des gemessenen Tools",
+      err is None and seen and seen[0][0] == want[0]
+      and seen[0][1] != want[1]
+      and sim.tc.tools[1].params == want[1], (err, seen, want))
 
 # --- DOCK_XY --------------------------------------------------------------
 SCAN = (-.4, -.2, 0., .2, .4)

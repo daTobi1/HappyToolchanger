@@ -54,6 +54,8 @@ class DockTune:
         # unter den Pins von T0 schon wieder etwas, bei 2,3 mm nicht.
         self.seat_margin = config.getfloat('seat_margin', 1.6, minval=0.3,
                                            maxval=5.)
+        # Beruehrung bis Schalten, an T0 des 350ers gemessen (5,05 mm)
+        self.contact_gap = config.getfloat('contact_gap', 5.05, minval=0.)
         self.entry_clearance = config.getfloat('entry_clearance', 1.8,
                                                minval=1., maxval=6.)
         # 0 = so tief wie der Pfad des Tools
@@ -392,13 +394,19 @@ class DockTune:
             prop = fit.propose_height(
                 park_z, triggers, [lift['contact_z'] for lift in lifts],
                 geo['approach'][-1][2], [lift['seated'] for lift in lifts],
-                self.seat_margin, self.entry_clearance)
+                self.seat_margin, self.entry_clearance,
+                reference_gap=self.contact_gap)
         except ValueError as e:
             # Kein gcmd.error: der Lauf selbst war in Ordnung, und ein
             # Fehler wuerde den Toolchanger als nicht initialisiert melden.
             gcmd.respond_info("DOCK_HEIGHT T%d: kein Vorschlag, %s"
                               % (tool_nr, e))
             return
+        if prop['contact_estimated']:
+            gcmd.respond_info(
+                "Erste Beruehrung bei T%d nicht sicher messbar. Einfahrtiefe "
+                "aus der Schalthoehe geschaetzt, vor dem Uebernehmen mit "
+                "DOCK_MEASURE pruefen." % tool_nr)
         result = dict(self.results[str(tool_nr)], proposal=prop)
         self.results = dict(self.results, **{str(tool_nr): result})
         gcmd.respond_info(
@@ -727,9 +735,9 @@ class DockTune:
 
         offset._stop_crash_detection()
         self._run_position_check(gcmd, self.max_shift)
-        # Ablegen und Aufnehmen laufen ueber die Wechselmakros. Auch die
-        # sollen so tief fahren wie die Messung, sonst schleift es dort.
-        saved = self._deepen_change_paths((mounted, tool), depth)
+        # Nur das gemessene Tool: ein anderes montiertes hat seine eigene
+        # Parkhoehe, dort waere dieselbe Tiefe womoeglich zu tief.
+        saved = self._deepen_change_paths((tool,), depth)
         try:
             return self._run_measurement(
                 gcmd, tc, tool_nr, mounted, geo, chip_name, chip, dx, dy,
