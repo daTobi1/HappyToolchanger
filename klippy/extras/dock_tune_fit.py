@@ -276,7 +276,13 @@ def _peak_rms(values, window):
 def split_release_path(points):
     """points: Wegpunkte nach dem Sitz (dock_path_points()[1]). Rueckgabe
     (hoch, heraus): so weit hebt der Wechsel das Tool an, und so weit zieht
-    er es auf dieser Hoehe nach hinten aus dem Dock."""
+    er es auf dieser Hoehe nach hinten aus dem Dock. Am 250er geht es ohne
+    Anheben gleich nach hinten: dann ist hoch 0."""
+    if not points:
+        raise ValueError("no way out of the dock")
+    first = points[0]
+    if abs(first[0]) < 1e-6 and first[1] > 0. and abs(first[2]) < 1e-6:
+        return 0., first[1]
     if len(points) < 2:
         raise ValueError("no way out of the dock")
     up, out = points[0], points[1]

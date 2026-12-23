@@ -411,6 +411,15 @@ except ValueError:
 prop = fit.propose_height(352., [-4.666, -4.661, -4.661],
                           [-9.707, -9.713, -9.711], -12., [True] * 3,
                           1.6, 1.8)
+check("Weg aus dem Dock: 350er erst hoch, 250er gleich nach hinten",
+      fit.split_release_path([(0., 0., 4.), (0., 9.5, 4.)]) == (4., 9.5)
+      and fit.split_release_path(
+          [(0., 5.5, 0.), (0., 9.5, 2.), (0., 9.5, 4.)]) == (0., 5.5))
+try:
+    fit.split_release_path([(0., 5.5, 1.), (0., 9.5, 2.)])
+    check("Schraeger Weg aus dem Dock wird abgelehnt", False)
+except ValueError:
+    check("Schraeger Weg aus dem Dock wird abgelehnt", True)
 check("T0 am 350er: Parkhoehe rund 348,94, Tiefe 8,5 mm",
       abs(prop['park_z'] - 348.94) < 0.01 and prop['depth'] == 8.5
       and prop['depth_old_park'] == 11.6, prop)
