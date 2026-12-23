@@ -194,4 +194,11 @@ Auch der normale Ablege- und Aufnahmeweg lief für diesen Test mit 12 mm.
 - 349 mm mit 8,5 mm Einfahrtiefe (Z 340,5), nur für T0: kein Kontakt beim
   Einfahren (höchstens 0,03 g), Tap-Sensor 1,646 mm unter der Parkhöhe
   (Streuung 0,003 mm), T0 saß dreimal, Ablegen und Aufnehmen ohne Fehler. Diese
-  Werte sind zum Eintragen freigegeben.
+  Werte sind seit dem 23.12.2026 fest in `T0.cfg` eingetragen.
+- Erster Lauf mit `DOCK_XY` bei diesen Werten, 20 Hübe bis 0,4 mm neben der
+  Parkposition: T0 saß jedes Mal, Stoß 0,33 bis 0,54 g, Einfahren ohne Kontakt.
+  Der Versatz änderte die Energie um 0,0028 (X) und 0,0023 (Y), Wiederholungen
+  allein um 0,0019 und 0,0017. Deshalb kein Vorschlag, X und Y bleiben. Bei T0
+  zeigt der Sensor also bis 0,4 mm keine Mitte; ob die Pins dabei leicht reiben,
+  lässt sich daraus nicht ablesen. Größere Versätze und X und Y zugleich sind
+  nicht gemessen.
