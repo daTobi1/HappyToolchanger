@@ -22,12 +22,23 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 | Orbiter 2.0 | STEP |
 | Umlenkungen vorne | MiniBFI (STL aus Downloads), ohne Türabstandshalter |
 | Rückseite | Backpack Fysetc Hexa Fusion V1 mit 6er- bzw. 4er-Durchführung |
+| Z-Antriebe | Fusion-Dokument "350 v2.4_z_drive_motor_tensioner_mod" (Mod von Dr-Info), vorne rechts aus dem linken Antrieb gespiegelt |
+| Octopus-Kühler | Triple Fan Cooler: `Bracket`, `Top Plate`, `bracket_heatsert` (STL), Lüfter vereinfacht |
+| Kamera | Angry CAM USB V2 von chri.kai.in, Front Mount mit 120-Grad-Abdeckung, mittig auf dem hinteren Gantry-Profil |
+| Eckabdeckungen oben | Corner Cable Hide von samwiseg0 |
+| Nevermore | Micro V6 (nevermore3d/Nevermore_Micro), Außenform und Maße aus den STL nachgebaut, innen vereinfacht, ohne Jalousie |
+| Schleppkette hinten | dünne 10x11-Kette aus dem Voron-STEP, beide Halter eigene Konstruktion nach Foto (`Schleppkettenhalter_oben.stl`, `Schleppkettenhalter_unten.stl`) |
 | Haube, Filamentsensor | Fusion und Festplatte |
 | Spulenhalter | `Spulenhalter_body` aus Fusion, vorne links gespiegelt, Rolle 90 mm, Kugellager 608, `endcap-remixed-with-sc-logo` |
 
 ## Angenommen, nicht gemessen
 
-- Position und Anzahl der Spulenhalter und Filamentsensoren
+- Höhe der Spulenhalter
+- Filamentsensoren: Raster 102 mm nach Foto geschätzt, beim 250er zwei je Seite. Die Aussparung im Halter ist 4,5 mm tief, Schaumband und Scheibe sind im Modell zusammen 6 mm dick, deshalb überschneiden sie sich dort um 1,5 mm
+- Lüfter am Octopus-Kühler: 4010 auf der vorderen Lochreihe
+- Nevermore: beim 350er an der linken Bettschiene (Foto), beim 250er genau zwischen den Schienen; Front bündig hinter dem vorderen Profil
+- Schleppkette: Länge und Lage der Halter nach Foto, Halter vor dem Drucken am Drucker nachmessen
+- Alle Mods sind in beiden Druckern eingebaut
 - Verlauf der Umbilicals (nur vereinfachte Schläuche)
 - Einbaurichtung der Hexa-Platine im Backpack
 - 250er: gleiche Haube und gleiches Backpack wie beim 350er
