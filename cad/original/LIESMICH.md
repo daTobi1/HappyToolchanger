@@ -38,7 +38,7 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 - Lüfter am Octopus-Kühler: 4010 auf der vorderen Lochreihe
 - Nevermore: beim 350er an der linken Bettschiene (Foto), beim 250er genau zwischen den Schienen; Front bündig hinter dem vorderen Profil
 - Schleppkette: Länge und Lage der Halter nach Foto, Halter vor dem Drucken am Drucker nachmessen
-- Alle Mods sind in beiden Druckern eingebaut
+- Kühler, Kamera, Z-Spanner, Cable Hide, Nevermore und Schleppkette sind in beiden Druckern verbaut (bestätigt)
 - Verlauf der Umbilicals (nur vereinfachte Schläuche)
 - Einbaurichtung der Hexa-Platine im Backpack
 - 250er: gleiche Haube und gleiches Backpack wie beim 350er
