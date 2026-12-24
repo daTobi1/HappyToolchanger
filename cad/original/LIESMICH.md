@@ -40,7 +40,7 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 
 - Höhe der Spulenhalter
 - Filamentsensoren: Raster 102 mm nach Foto geschätzt, beim 250er zwei je Seite
-- Panelklammern: Seiten 3 mm Scheibe plus 1,5 mm Schaumband (4,5er Klammern), Rückwand 4 mm plus 1,5 mm Schaumband (5,5er Klammern), Positionen nach Foto. Die Deckplatte der Durchführung steckt dadurch rechnerisch 0,2 mm in der Rückwand
+- Panelklammern: Seiten 3 mm Scheibe plus 1,5 mm Schaumband (4,5er Klammern), Rückwand 4 mm plus 1,5 mm Schaumband (5,5er Klammern), beides bestätigt; Positionen nach Foto. Die Deckplatte der Durchführung steckt dadurch rechnerisch 0,2 mm in der Rückwand
 - `Large_Wire_Relief_5.5mm` aus "Umbilical_Restraints" passt nicht in die Rohre dieser Durchführung (16,8 mm breit, Rohr 14,8 mm), das Teil aus "All TPU Parts" passt genau
 - Lüfter am Octopus-Kühler: 4010 auf der vorderen Lochreihe
 - Nevermore: beim 350er an der linken Bettschiene (Foto), beim 250er genau zwischen den Schienen; Front bündig hinter dem vorderen Profil
