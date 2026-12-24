@@ -6,6 +6,9 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 
 - `Voron350_Original.step` / `.sc`
 - `Voron250_Original.step` / `.sc`
+- `Voron350_Leicht.sc`: 652 statt 1108 Teile, ohne Schrauben, Muttern, Lager-Kleinteile, Orbiter-Innenleben und Platinenbestückung. Panelklammern, MiniBFI, Displayrahmen und Heizblock sind vereinfacht (Abweichung unter 0,08 mm). Waben und alle übrigen Druckteile sind unverändert
+
+![Druckköpfe](Druckkoepfe.png)
 
 ## Herkunft der Teile
 
@@ -20,7 +23,11 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 | Tap-Fahne | nach dem 3D-Modell der DraftShift-Anleitung nachgebaut |
 | Backplate | "Backplate Steahltchanger with eddy V2" aus "SC Dragonburner Spacer richtig" (Fusion) |
 | Eddy-Sensor | Körper "Eddysensor" aus Fusion, an den Schraublöchern der Backplate V2 ausgerichtet |
-| DragonBurner T0 bis T5, SHT36-Käfig, Dock | Fusion und Festplatte |
+| Cowls T0 bis T5 | "350 Magnetic Cowl 8x Magnet Polyhole Eingebettet" aus "Magnetic Dock 6x Polyholes 6m", in beiden Druckern dieselben |
+| Hotend-Mount T0 | "Bambumount vorne (3)" mit "Orbiter 2.0 Mount (1)" aus "Bambu_Mount" / "SC Dragonburner Spacer richtig" |
+| Hotend-Mount T1 bis T5 | "Bambumount hinten V2" mit "Orbiter 2.0 Mount V2" aus "SC Dragonburner Spacer richtig" |
+| Hotend | Kühlkörper "Bamblab_Hotend_Kühlkörper" aus "Bambu_Mount", Heizblock mit Düse "Kühlkörper (1)" aus "SC Dragonburner Spacer richtig". Der "Hotend v1" aus "DragonBurner" passt nicht zu den Mounts (Löcher 3,0 mm im Abstand 7,3 statt 3,15 mm im Abstand 6,85) |
+| SHT36-Käfig, Dock, Lüfter | Fusion und Festplatte |
 | Orbiter 2.0 | STEP |
 | Umlenkungen vorne | MiniBFI (STL aus Downloads), ohne Türabstandshalter |
 | Rückseite | Backpack Fysetc Hexa Fusion V1 |
@@ -39,6 +46,10 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 ## Angenommen, nicht gemessen
 
 - Höhe der Spulenhalter
+- Zuordnung der Bambumounts (vorne bei T0, hinten bei T1 bis T5) aus Namen und Passform abgeleitet
+- Der Heizblock überschneidet sich unten mit der Vorderkante des Eddy-Sensors (T0 rund 1 mm, T1 bis T5 rund 1,5 mm). Am Drucker nachmessen
+- Zwei Klötzchen "Addon (1) (2)" aus dem DragonBurner-Dokument sind entfallen, sie steckten zur Hälfte in der Backplate V2
+- Mittlere Wabeneinsätze am Rand umlaufend um 0,02 mm beschnitten, weil dort zwei Löcher den Rand genau berührten
 - Filamentsensoren: Raster 102 mm nach Foto geschätzt, beim 250er zwei je Seite
 - Panelklammern: Seiten 3 mm Scheibe plus 1,5 mm Schaumband (4,5er Klammern), Rückwand 4 mm plus 1,5 mm Schaumband (5,5er Klammern), beides bestätigt; Positionen nach Foto. Die Deckplatte der Durchführung steckt dadurch rechnerisch 0,2 mm in der Rückwand
 - `Large_Wire_Relief_5.5mm` aus "Umbilical_Restraints" passt nicht in die Rohre dieser Durchführung (16,8 mm breit, Rohr 14,8 mm), das Teil aus "All TPU Parts" passt genau
