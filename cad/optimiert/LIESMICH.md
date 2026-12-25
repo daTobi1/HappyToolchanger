@@ -15,7 +15,7 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 | `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne, Leitkeil für den Frontlüfter |
 | `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
-| `Cowl_optimiert_T0` bis `T5` | je 1 | Magnete nachträglich einrastbar, Luftkanäle wie heute |
+| `Cowl_optimiert_T0` bis `T5` | je 1 | Magnete nachträglich einrastbar, neue Leitstege in den Luftkanälen |
 | `Magnet_Sicherungen_1_Cowl` | 1 je Cowl | sechs Stopfen, sichern die Magnete |
 | `Magnet_Teststueck` | 1 | nur zum Testen, wie fest die Magnete klemmen |
 
@@ -91,8 +91,31 @@ Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Ble
 
 - **Trennblech verworfen:** aus ABS zu nah an der Erweichung.
 - **Verlängerte Luftkanäle verworfen:** zu heiß. Die kürzeren Varianten brachten mehr Luft rund um die Düse (6,8 statt 5,4 m/s), aber nur halb so viel vorne am Überhang (2,8 statt 6,0 m/s) und deutlich mehr Wind am Heizblock (5,4 statt 0,9 m/s).
+- Die Lippen der neuen Cowls sitzen deshalb so weit vom Heizblock weg wie heute, der Cowl wird rechnerisch gleich warm (139 statt 140 °C). Immer mit Silikonsocke drucken.
+
+## Bauteilkühlung
+
+![Luftkanal](Luftkanal_vorher_nachher.png)
+
 ![Bauteilkühlung](Simulation_Bauteilkuehlung.png)
 
-- Die Cowls behalten deshalb die heutigen Luftkanäle. Immer mit Silikonsocke drucken.
+Heute bläst fast die Hälfte der Luft hinten auf den Eddy statt zur Düse. Im neuen Cowl ist der Kanal dort geschlossen, und die beiden Leitstege sitzen weiter vorne. Außen, an den Lippen und an den Magneten ändert sich nichts.
+
+Simulation (OpenFOAM, stationär, zwei 4010-Radiallüfter mit angenommenen 120 Pa und 1,71 l/s je Lüfter). Mittlere Luftgeschwindigkeit bei voller Drehzahl:
+
+| Stelle | heute | neu |
+|---|---|---|
+| Überhang nach vorne | 5,4 m/s | 6,7 m/s |
+| Überhang nach hinten | 2,9 m/s | 6,7 m/s |
+| Überhang zur Seite (grobes Netz) | 5,1 m/s | 6,4 m/s |
+| Oberfläche hinter der Düse | 3,9 m/s | 6,2 m/s |
+| Überhang nach hinten, nur direkt an der Düse (0 bis 3 mm seitlich) | 4,6 m/s | 3,9 m/s |
+| Heizblock seitlich | 0,8 m/s | 2,0 m/s |
+
+- Der Heizblock bekommt mehr Wind. Mit Silikonsocke drucken und danach PID bei laufendem Bauteillüfter neu einmessen.
+- Größere Öffnungen (Oberlippe 0,8 bis 2,2 mm höher): nicht mehr Luft am Überhang, aber bis zu 6 m/s am Heizblock. Verworfen.
+- Düse 2 mm tiefer: Überhang schlechter, Heizblock 5,3 m/s. Düse 1 mm höher: kaum Gewinn, im CAD stünde das Eddy-Gehäuse dann tiefer als die Düse. Höhe bleibt.
+- Ringkanal vorne (`quellen/ring.py`, drei Formen, grobes Netz): insgesamt nicht mehr Luft am Überhang, weil sich dieselbe Lüfterluft auf mehr Öffnungen verteilt. Außerdem versperrt er dem 3010-Lüfter den Einbau von unten. Verworfen.
+- Der 3010-Lüfter lässt sich wie bisher von unten einschieben, der Weg ist im CAD unverändert.
 
 Gedruckt und gemessen ist nichts davon.

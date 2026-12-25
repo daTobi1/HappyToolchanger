@@ -11,7 +11,7 @@ lut=vtk.vtkLookupTable(); lut.SetNumberOfTableValues(256); cm=plt.get_cmap('turb
 for i in range(256): lut.SetTableValue(i,*cm(i/255))
 lut.SetRange(60,175); lut.SetNanColor(.72,.73,.76,1)
 F=[]; CF=np.load('vg_cm350_1.npz'); KC=cKDTree(np.c_[CF['P'],CF['N']*3])
-for brep,npz,t in(('mk_1','hp_cm350_1','Cowl, heutige Düsen (bleiben)'),('k1_1','hp_k1_1','Cowl, lange Luftlippen (verworfen)'),('xo_13.0','hp_xo_13.0','Cowl, kurze Luftlippen (verworfen)'),('p_mountA','vg_p_mountA','Hotend-Mount mit Keil (neu)')):
+for brep,npz,t in(('kf_1','hp_kn_z5','Cowl, neue Luftkanäle (heute gleich warm)'),('k1_1','hp_k1_1','Cowl, lange Luftlippen (verworfen)'),('xo_13.0','hp_xo_13.0','Cowl, kurze Luftlippen (verworfen)'),('p_mountA','vg_p_mountA','Hotend-Mount mit Keil (neu)')):
     z=np.load(npz+'.npz'); P0,M0,ww=z['P'],z['N'],z['w'].copy()
     if npz[:2]=='hp': u=np.clip((P0[:,2]+20)/2,0,1); ww=(1-u)*ww+u*CF['w'][KC.query(np.c_[P0,M0*3])[1]]
     T=temp(z['F'],ww); print(t,'max %.0f'%T.max(),z['P'][T.argmax()].round(1))
