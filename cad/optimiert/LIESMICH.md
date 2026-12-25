@@ -36,15 +36,23 @@ Die STL der Cowls und des Orbiter-Mounts liegen mit der Vorderseite auf dem Druc
 
 ## Magnete im Cowl
 
-![Magnete](Magnete_einrasten.png)
+![Magnete](Magnete_gesichert.png)
 
-- Alle acht Magnete (6x3 mm) werden nach dem Druck eingeschoben und rasten hinter kleinen Nasen ein. Keine Druckpause, kein Kleber.
-- Oben (2): von hinten in das runde Loch bis zum Anschlag drücken. Orbiter- und Hotend-Mount decken das Loch ab.
-- Vorne unten, stehend (2): von oben in den Schlitz, bevor der 4010-Lüfter eingesetzt wird. Der Lüfter deckt den Schlitz ab.
-- Vorne unten, liegend (2): von der Innenseite des Cowls nach außen schieben.
-- Hinten unten, liegend (2): von hinten einschieben. Die Backplate deckt den Schlitz ab.
-- Polung vor dem Einschieben prüfen. Beim Andocken ziehen die unteren Magnete gegen den geschlossenen Boden, nicht gegen die Nasen.
-- Zuerst `Magnet_Teststueck` drucken: drei Klemmweiten, 5,7 mm (1 Punkt), 5,8 mm (2 Punkte) und 5,9 mm (3 Punkte). Im Cowl steckt 5,8 mm. Zum Ändern `NECK` in `quellen/magnet.py` anpassen.
+Alle acht Magnete (6x3 mm) werden nach dem Druck eingeschoben, ohne Druckpause und ohne Kleber. Jeder rastet hinter kleinen Nasen ein und bekommt zusätzlich eine Sicherung davor. Nach dem Zusammenbau kann keine Sicherung mehr heraus, der Magnet hat höchstens etwa 0,15 mm Spiel (gerechnet).
+
+| Magnet | Einschieben | Sicherung | Was die Sicherung festhält |
+|---|---|---|---|
+| oben (2) | von hinten in das runde Loch | runder Stopfen `Magnet_Sicherung_oben`, schmales Ende zuerst | Hotend- und Orbiter-Mount |
+| vorne unten, stehend (2) | von oben in den Schlitz | Stopfen `Magnet_Sicherung_vorn` (3,1 mm hoch), Rundung zum Magneten | 4010-Lüfter |
+| vorne unten, liegend (2) | von der Innenseite nach außen | 1,75er Filament aus ABS, etwa 11 mm lang, von oben in die schräge Bohrung | 4010-Lüfter |
+| hinten unten, liegend (2) | von hinten | Stopfen `Magnet_Sicherung_hinten` (1,4 mm hoch), Rundung zum Magneten | Backplate |
+
+- Den Filamentstift bis zum Anschlag schieben und oben bündig abschneiden, sonst sitzt der 4010-Lüfter nicht auf.
+- `Magnet_Sicherungen_1_Cowl.stl` enthält alle sechs Stopfen für einen Cowl. Sie klemmen über kleine Rippen.
+- Zum Ausbauen der runden Stopfen eine M3-Schraube in das Loch drehen und ziehen.
+- Der 4010-Lüfter fehlt im CAD-Modell. Dass er Stopfen und Stift abdeckt, ergibt sich aus der Auflagefläche im Cowl. Beim ersten Zusammenbau prüfen.
+- Polung vor dem Einschieben prüfen.
+- Zuerst `Magnet_Teststueck` drucken: drei Klemmweiten, 5,7 mm (1 Punkt), 5,8 mm (2 Punkte) und 5,9 mm (3 Punkte), dazu das runde Loch und die Stiftbohrung (1,95 mm). In die Schlitze passt der Stopfen `vorn`. Im Cowl steckt 5,8 mm. Zum Ändern `NECK` in `quellen/magnet.py` anpassen.
 - Die stehenden Magnete vorne unten sitzen 0,4 bis 0,6 mm höher als bisher, damit zwischen den Taschen eine Wand bleibt.
 
 ## Frontlüfter und Heatbreak
