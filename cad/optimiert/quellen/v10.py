@@ -1,6 +1,6 @@
 import cadquery as cq,vtk
 L=lambda n:cq.Shape.importBrep(n+'.brep'); OR=(.9,.42,.14);PU=(.55,.38,.72);BL=(.3,.55,.75);AU=(.86,.66,.28);TE=(.45,.68,.66);GR=(.28,.28,.3);ED=(.3,.36,.75);WH=(.85,.84,.8)
-mA,mB,ob,c1,c0=[L(x) for x in('p_mountA','p_mountB','o_orb','kf_1','kf_0')]
+mA,mB,ob,c1,c0=[L(x) for x in('p_mountA','p_mountB','o_orb','kh_1','kf_0')]
 kopf=lambda v,m,c:[(m,OR),(ob,PU),(c,BL),(L('o_hot'+v),AU),(L('backeddy2'),TE),(L('eddy2'),ED),(L('n_luefter'+v),GR),(L('o_tl%s_0'%v),GR),(L('o_tl%s_1'%v),(.6,.6,.63)),(L('o_tl%s_2'%v),WH),(L('o_tl%s_3'%v),WH),(L('o_tl%s_4'%v),WH)]
 def bild(aus,F,cols,size):
     w=vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.SetSize(*size); w.SetMultiSamples(8); rows=-(-len(F)//cols)
