@@ -15,8 +15,9 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 | `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne, Leitkeil für den Frontlüfter |
 | `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
-| `Cowl_optimiert_T0` bis `T5` | je 1 | Ringkanal um die Düse, Frontlüfter wird von vorne eingeklipst, Magnete nachträglich einrastbar |
-| `Magnet_Sicherungen_1_Cowl` | 1 je Cowl | sechs Stopfen, sichern die Magnete |
+| `Cowl_optimiert_T0` bis `T5` | je 1 | Ringkanal um die Düse, Frontlüfter wird von vorne eingesetzt, Magnete nachträglich einrastbar |
+| `Luefter_Blende` | 1 je Cowl | verdeckt und hält den Frontlüfter, passt für T0 bis T5 |
+| `Magnet_Sicherungen_1_Cowl` | 1 je Cowl | acht Stopfen, sichern die Magnete |
 | `Magnet_Teststueck` | 1 | nur zum Testen, wie fest die Magnete klemmen |
 
 Die STL der Cowls und des Orbiter-Mounts liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der Oberseite. So wird die Hotend-Tasche ohne Stützen und maßhaltig gedruckt, außen sind Stützen nötig. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
@@ -39,21 +40,21 @@ Die STL der Cowls und des Orbiter-Mounts liegen mit der Vorderseite auf dem Druc
 
 ![Magnete](Magnete_gesichert.png)
 
-Alle acht Magnete (6x3 mm) werden nach dem Druck eingeschoben, ohne Druckpause und ohne Kleber. Jeder rastet hinter kleinen Nasen ein und bekommt zusätzlich eine Sicherung davor. Nach dem Zusammenbau kann keine Sicherung mehr heraus, der Magnet hat höchstens etwa 0,15 mm Spiel (gerechnet).
+Alle acht Magnete (6x3 mm) werden nach dem Druck eingeschoben, ohne Druckpause und ohne Kleber. Jeder rastet hinter kleinen Nasen ein und bekommt zusätzlich eine Sicherung davor. Sechs Stopfen sind nach dem Zusammenbau von anderen Teilen verdeckt und können nicht heraus, die zwei äußeren rasten ein. Der Magnet hat höchstens etwa 0,15 mm Spiel (gerechnet).
 
 | Magnet | Einschieben | Sicherung | Was die Sicherung festhält |
 |---|---|---|---|
 | oben (2) | von hinten in das runde Loch | runder Stopfen `Magnet_Sicherung_oben`, schmales Ende zuerst | Hotend- und Orbiter-Mount |
 | vorne unten, stehend (2) | von oben in den Schlitz | Stopfen `Magnet_Sicherung_vorn` (3,1 mm hoch), Rundung zum Magneten | 4010-Lüfter |
-| vorne unten, liegend (2) | von außen nach innen | 1,75er Filament aus ABS, etwa 10 mm lang, von oben in die senkrechte Bohrung | 4010-Lüfter |
+| vorne unten, liegend (2) | von außen nach innen | Stopfen `Magnet_Sicherung_liegend` (rechts und links gespiegelt), Rundung zum Magneten, bis er bündig einrastet | Rastnase im Stopfen |
 | hinten unten, liegend (2) | von hinten | Stopfen `Magnet_Sicherung_hinten` (1,4 mm hoch), Rundung zum Magneten | Backplate |
 
-- Den Filamentstift bis zum Anschlag schieben und oben bündig abschneiden, sonst sitzt der 4010-Lüfter nicht auf.
-- `Magnet_Sicherungen_1_Cowl.stl` enthält alle sechs Stopfen für einen Cowl. Sie klemmen über kleine Rippen.
+- Von außen ist nach dem Zusammenbau kein Magnet mehr zu sehen. Nur die beiden liegenden vorderen Stopfen liegen außen. Sie schließen bündig mit der schrägen Seitenfläche ab, sichtbar bleibt eine feine Fuge. In der Farbe des Cowls drucken. Sie halten nur über Rastnase und Klemmung.
+- `Magnet_Sicherungen_1_Cowl.stl` enthält alle acht Stopfen für einen Cowl. Sie klemmen über kleine Rippen.
 - Zum Ausbauen der runden Stopfen eine M3-Schraube in das Loch drehen und ziehen.
-- Der 4010-Lüfter fehlt im CAD-Modell. Dass er Stopfen und Stift abdeckt, ergibt sich aus der Auflagefläche im Cowl. Beim ersten Zusammenbau prüfen.
+- Der 4010-Lüfter fehlt im CAD-Modell. Dass er die Stopfen `vorn` abdeckt, ergibt sich aus der Auflagefläche im Cowl. Beim ersten Zusammenbau prüfen.
 - Polung vor dem Einschieben prüfen.
-- Zuerst `Magnet_Teststueck` drucken: drei Klemmweiten, 5,7 mm (1 Punkt), 5,8 mm (2 Punkte) und 5,9 mm (3 Punkte), dazu das runde Loch und die Stiftbohrung (1,95 mm). In die Schlitze passt der Stopfen `vorn`. Im Cowl steckt 5,8 mm. Zum Ändern `NECK` in `quellen/magnet.py` anpassen.
+- Zuerst `Magnet_Teststueck` drucken: drei Klemmweiten, 5,7 mm (1 Punkt), 5,8 mm (2 Punkte) und 5,9 mm (3 Punkte), dazu das runde Loch. In die Schlitze passt der Stopfen `vorn`. Im Cowl steckt 5,8 mm. Zum Ändern `NECK` in `quellen/magnet.py` anpassen.
 - Die stehenden Magnete vorne unten sitzen 0,4 bis 0,6 mm höher als bisher, damit zwischen den Taschen eine Wand bleibt.
 
 ## Frontlüfter und Heatbreak
@@ -95,11 +96,12 @@ Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Ble
 
 ## Frontlüfter von vorne
 
-Der 3010-Lüfter wird von vorne in das Cowl gedrückt und rastet hinter zwei Klipsen in den Seitenwänden ein, ohne Schrauben. Hinten bleibt das Cowl offen, Hotend und Mount werden wie bisher von hinten eingeschoben (im CAD für T0 und T1 geprüft).
+Der 3010-Lüfter wird von vorne in das Cowl geschoben, danach kommt `Luefter_Blende` davor. Sie schließt vorne bündig ab, hat ein rundes Loch und hält den Lüfter ohne Schrauben. Hinten bleibt das Cowl offen, Hotend und Mount werden wie bisher von hinten eingeschoben (im CAD für T0 und T1 geprüft).
 
-- Lüfterkabel zuerst durchfädeln. Den Frontlüfter vor den 4010-Lüftern einsetzen: Die Klipse müssen etwa 0,6 mm nach außen federn, neben den 4010-Lüftern sind dafür nur rund 0,6 mm Platz.
-- Ausbauen: beide Klipse nach außen drücken und den Lüfter von hinten herausschieben.
-- Die runde Blende vor dem Lüfter entfällt, dadurch wird das Cowl ohne Lüfter weicher. Gerechnet mit 10 N seitlich an den unteren Beinen: heute 1,6 mm, neu ohne Lüfter 2,3 mm. Mit Lüfter steift dessen Rahmen das Cowl aus (0,35 mm), sobald er anliegt. Deshalb sitzt er mit nur 0,15 mm Spiel je Seite in der Öffnung.
+- Lüfterkabel zuerst durchfädeln, Lüfter einsetzen, Blende oben schräg einhängen und unten andrücken, bis die beiden Haken einrasten. Die Haken sitzen hinter der Blende und sind von vorne nicht zu sehen.
+- Ausbauen: Hotend und Mount nach hinten herausnehmen, von hinten beide Haken nach unten drücken und die Blende nach vorne schieben.
+- Die STL der Blende liegt mit der Vorderseite auf dem Druckbett, ohne Stützen.
+- Steifigkeit, gerechnet mit 10 N seitlich an den unteren Beinen: altes geschlossenes Cowl 1,6 mm, neues Cowl ohne Blende 2,6 mm, mit anliegender Blende 0,6 mm. Die Blende hat rundum 0,15 mm Spiel und steift erst aus, wenn sie anliegt.
 
 ## Bauteilkühlung
 

@@ -12,6 +12,8 @@ def bild(aus,F,cols,size):
         x=vtk.vtkTextActor(); x.SetInput(t); x.GetTextProperty().SetColor(.1,.1,.1); x.GetTextProperty().SetFontSize(34); x.SetPosition(24,18); r.AddActor(x)
         k=r.GetActiveCamera(); k.ParallelProjectionOn(); k.SetFocalPoint(0,0,0); k.SetPosition(*pos); k.SetViewUp(0,0,1); r.ResetCamera(); k.Zoom(1.12 if cols==2 and len(F)>2 else (1.0 if 'Cowl' in aus else 1.08)); r.ResetCameraClippingRange(); w.AddRenderer(r)
     w.Render(); G=vtk.vtkWindowToImageFilter(); G.SetInput(w); G.ReadFrontBufferOff(); p=vtk.vtkPNGWriter(); p.SetFileName(aus); p.SetInputConnection(G.GetOutputPort()); p.Write()
+from fest import sp as _sp
+EX=[(L('blende'),BL)]+[(_sp(L('stopfen'),s),BL) for s in(1,-1)]
 bild('Bild_Mounts.png',[([(mB,OR)],(.7,-1,-.55),'Hotend-Mount T0, von vorn unten'),([(mA,OR)],(.7,-1,-.55),'Hotend-Mount T1 bis T5, von vorn unten'),([(ob,PU)],(.6,-1,.7),'Orbiter-Mount, von vorn oben'),([(mA,OR)],(-.7,1,.55),'Hotend-Mount T1 bis T5, von hinten oben')],2,(2400,1600))
 bild('Bild_Cowl.png',[([(c1,BL)],(.6,-1,.35),'Cowl T1, von vorn'),([(c1,BL)],(-.5,1,.4),'Cowl T1, von hinten')],2,(2400,1400))
-bild('Bild_Druckkopf.png',[(kopf('A',mA,c1),(.7,-1,.3),'Druckkopf T1 zusammengebaut'),([q for q in kopf('A',mA,c1) if q[1]!=BL],(.9,-1,.15),'ohne Cowl')],2,(2400,1700))
+bild('Bild_Druckkopf.png',[(kopf('A',mA,c1)+EX,(.7,-1,.3),'Druckkopf T1 zusammengebaut'),([q for q in kopf('A',mA,c1) if q[1]!=BL],(.9,-1,.15),'ohne Cowl')],2,(2400,1700))

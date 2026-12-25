@@ -14,8 +14,9 @@ for t,v in((0,'B'),(1,'A')):
     a=cq.Assembly(name='Druckkopf_optimiert_T%d'%t)
     for n,f,c in(('Hotend-Mount optimiert','p_mount'+v,OR),('Orbiter-Mount optimiert','o_orb',OR),('Cowl optimiert','kh_%d'%t,B),('Backplate eddy V2','backeddy2',T),('Eddysensor','eddy2',(.25,.3,.6)),('Hotend X1C','o_hot'+v,AU),('Luefter 3010','n_luefter'+v,B),('Orbiter Gehaeuse','o_tl%s_0'%v,B),('Orbiter Innenteile','o_tl%s_1'%v,M),('SHT36 Halter','o_tl%s_2'%v,W),('SHT36 Kaefig','o_tl%s_3'%v,W),('Abstandshalter SHT36','o_tl%s_4'%v,W),('Schrauben','t_hw',M)): a.add(cq.Workplane(obj=L(f+'.brep')),name=n,color=cq.Color(*c))
     from sicher import lage,magnete
-    from fest import stift,sp
+    from fest import sp
+    a.add(cq.Workplane(obj=L('blende.brep')),name='Luefter-Blende',color=cq.Color(*OR))
     for sd,sn in((-1,'links'),(1,'rechts')):
-        for n,q in {**lage(sd),'stift':sp(stift(.875),sd)}.items(): a.add(cq.Workplane(obj=q),name='Sicherung %s %s'%(n,sn),color=cq.Color(*OR))
+        for n,q in {**lage(sd),'stift':sp(L('stopfen.brep'),sd)}.items(): a.add(cq.Workplane(obj=q),name='Sicherung %s %s'%(n,sn),color=cq.Color(*OR))
         for n,q in magnete(sd).items(): a.add(cq.Workplane(obj=q),name='Magnet %s %s'%(n,sn),color=cq.Color(*M))
-    a.export('opt/Druckkopf_optimiert_T%d.step'%t)
+    a.export('opt/Druckkopf_optimiert_T%d.step'%t); print("fertig",t,flush=True)
