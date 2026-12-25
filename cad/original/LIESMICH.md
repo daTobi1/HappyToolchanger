@@ -26,6 +26,7 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 | Cowls T0 bis T5 | "350 Magnetic Cowl 8x Magnet Polyhole Eingebettet" aus "Magnetic Dock 6x Polyholes 6m", in beiden Druckern dieselben |
 | Hotend-Mount T0 | "Bambumount vorne (3)" mit "Orbiter 2.0 Mount (1)" aus "Bambu_Mount" / "SC Dragonburner Spacer richtig" |
 | Hotend-Mount T1 bis T5 | "Bambumount hinten V2" mit "Orbiter 2.0 Mount V2" aus "SC Dragonburner Spacer richtig" |
+| Spacer 5 mm hinter den Mounts | "Spacer" (4 mm) und "Körper123" (1 mm) aus "SC Dragonburner Spacer richtig", zusammen gleich `3d_modelle\Spacer.obj`. Cowl bis Backplate 29,0 mm, Mount 24 mm. Die neuere `Spacer.obj` in den Downloads hat nur 4 mm |
 | Hotend | Kühlkörper "Bamblab_Hotend_Kühlkörper" aus "Bambu_Mount", Heizblock mit Düse "Kühlkörper (1)" aus "SC Dragonburner Spacer richtig". Der "Hotend v1" aus "DragonBurner" passt nicht zu den Mounts (Löcher 3,0 mm im Abstand 7,3 statt 3,15 mm im Abstand 6,85) |
 | SHT36-Käfig, Dock, Lüfter | Fusion und Festplatte |
 | Orbiter 2.0 | STEP |
@@ -47,7 +48,8 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 
 - Höhe der Spulenhalter
 - Zuordnung der Bambumounts (vorne bei T0, hinten bei T1 bis T5) aus Namen und Passform abgeleitet; die Drehrichtung der Hotends (Schrift bei T0 vorne, sonst hinten) ist bestätigt
-- Der Heizblock überschneidet sich unten mit der Vorderkante des Eddy-Sensors (T0 rund 1 mm, T1 bis T5 rund 1,5 mm). Am Drucker nachmessen
+- Hotend-Mounts liegen vorn am Cowl an. Zwischen Heizblock und Eddy-Sensor bleiben rechnerisch 2,9 mm (T0) und 2,4 mm (T1 bis T5)
+- Lüfter 3010 hinten um 0,45 mm gekürzt: Das CAD-Modell ist 10,45 mm tief, zwischen Cowl und Mount sind 10,0 mm Platz
 - Zwei Klötzchen "Addon (1) (2)" aus dem DragonBurner-Dokument sind entfallen, sie steckten zur Hälfte in der Backplate V2
 - Mittlere Wabeneinsätze am Rand umlaufend um 0,02 mm beschnitten, weil dort zwei Löcher den Rand genau berührten
 - Filamentsensoren: Raster 102 mm nach Foto geschätzt, beim 250er zwei je Seite
