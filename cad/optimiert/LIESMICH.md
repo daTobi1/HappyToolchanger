@@ -16,6 +16,7 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 | `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
 | `Cowl_optimiert_T0` bis `T5` | je 1 | Magnete nachträglich einrastbar, Luftkanäle wie heute |
+| `Magnet_Sicherungen_1_Cowl` | 1 je Cowl | sechs Stopfen, sichern die Magnete |
 | `Magnet_Teststueck` | 1 | nur zum Testen, wie fest die Magnete klemmen |
 
 Die STL der Cowls und des Orbiter-Mounts liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der Oberseite. So wird die Hotend-Tasche ohne Stützen und maßhaltig gedruckt, außen sind Stützen nötig. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
