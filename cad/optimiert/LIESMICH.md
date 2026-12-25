@@ -2,7 +2,11 @@
 
 Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobieren. Die Drucker in `cad/original` zeigen weiter den heutigen Stand.
 
-![Bauteile](Bauteile_optimiert.png)
+![Druckkopf](Bild_Druckkopf.png)
+
+![Mounts](Bild_Mounts.png)
+
+![Cowl](Bild_Cowl.png)
 
 ## Teile
 
