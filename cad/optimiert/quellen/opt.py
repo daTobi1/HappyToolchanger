@@ -1,5 +1,6 @@
-# Optimierte Aufnahme: ein Teil fuer alle Koepfe, Duese 36,07 mm vor dem Nullpunkt, Spacer integriert
-import cadquery as cq, json
+# Optimierte Aufnahme: T0 (Stufe hinten) und T1 bis T5 (Stufe vorn), Duese 36,07 mm vor dem Nullpunkt, Spacer integriert
+import cadquery as cq
+from nut import mass,einbau
 from OCP.BRepCheck import BRepCheck_Analyzer
 V=cq.Vector; L=lambda n:cq.Shape.importBrep(n)
 bb=lambda s:[round(x,2) for x in(s.BoundingBox().xmin,s.BoundingBox().xmax,s.BoundingBox().ymin,s.BoundingBox().ymax,s.BoundingBox().zmin,s.BoundingBox().zmax)]
@@ -39,6 +40,9 @@ for sx in(-1,1):
     cut.append(cq.Workplane('XY',origin=(0,0,5)).polyline([(e+sx*.5,YF-.5),(e-sx*1.6,YF-.5),(e+sx*.5,YF+1.6)]).close().extrude(7.28).val())
 for c in cut: M=M.cut(c)
 M=M.clean()
+MV={}
+for n,h in(('A',hA),('B',hB)):
+    d=mass(h,Y0); print('Zapfen',n,d); MV[n]=einbau(M,d,Y0,xl,xr,yf,yr,PY,PZ)
 # Extruder-Mount: mit dem Orbiter 1,10 mm nach vorn, hinten bis zur Backplate
 O=o.translate(V(0,Y0+34.97,0)).intersect(bx(-40,40,YF,40,20,40)).fuse(o.intersect(bx(-40,40,-24.7,YR,20,40)))
 O=O.fuse(dist.intersect(bx(-40,40,YR-.02,YB+1,26.98,40)))
@@ -47,7 +51,7 @@ for x in(-12.5,12.5): O=O.fuse(cy(3.25,17.2,(x,-32.5,30.43),(0,1,0)))
 O=O.fuse(cy(2.2,7,(X0,-22.2,30.15),(0,1,0)))
 for x in(-12.5,12.5): O=O.cut(cy(1.76,40,(x,YF-1,30.43),(0,1,0))).cut(cy(3.06,20,(x,-28.24,30.43),(0,1,0)))
 O=O.cut(cy(1.76,14,(X0,-26.5,30.15),(0,1,0))).clean()
-for n,s_ in(('o_mount',M),('o_orb',O)):
+for n,s_ in(('o_mountA',MV['A']),('o_mountB',MV['B']),('o_orb',O)):
     q=s_.Solids(); print(n,len(q),[round(k.Volume(),1) for k in q][:5],len(s_.Faces()),BRepCheck_Analyzer(s_.wrapped).IsValid(),bb(s_)); s_=max(q,key=lambda k:k.Volume()); s_.exportBrep(n+'.brep')
 for nm,h,d in(('A',hA,Y0+34.97),('B',hB,Y0+35.47)):
     h.exportBrep('o_hot%s.brep'%nm)

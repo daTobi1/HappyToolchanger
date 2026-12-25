@@ -8,14 +8,19 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 
 | Datei | Anzahl | Was ist neu |
 |---|---|---|
-| `Hotend_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche, Hotend weiter vorne |
+| `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne |
+| `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
 | `Cowl_optimiert_T0` bis `T5` | je 1 | Luftkanäle bis kurz vor die Düse verlängert, größerer Winkel nach unten |
 
-STL liegen mit der Vorderseite auf dem Druckbett. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
+Die STL liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der Oberseite. So wird die Hotend-Tasche ohne Stützen und maßhaltig gedruckt, außen sind Stützen nötig. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
 
 ## Hotend-Aufnahme
 
+![Nut und Stufe](Nut_und_Stufe.png)
+
+- Die Tasche hat das Gegenstück zur Form des Hotend-Zapfens: oben die Querstufe (1,35 mm tief), an der Stirnseite eine Feder für die senkrechte Nut (4,3 mm breit, 0,5 mm tief). Spiel: Stufe 0,08 bis 0,12 mm, Feder seitlich 0,02 bis 0,08 mm. Die Maße stammen vom Kühlkörper-Modell in `Bambu_Mount`. Das Modell `Hotend v1` in `DragonBurner` hat nur die Stufe.
+- Bei T0 ist das Hotend um 180° gedreht, deshalb gibt es zwei Ausführungen. Die falsche passt nicht auf das Hotend.
 - Abstand Heizblock zu Eddy-Sensor: 3,5 mm an allen Köpfen (vorher 2,9 mm bei T0 und 2,4 mm bei T1 bis T5). Mehr geht mit dem 10 mm dicken 3010-Lüfter nicht, zwischen Kühlkörper und Lüfter bleiben 0,3 mm.
 - Das Hotend liegt oben mit der ganzen Kühlkörper-Oberseite an, vorne und rechts in der Tasche. Drei Quetschrippen links drücken es gegen die rechte Wand.
 - Die beiden Löcher für die Hotend-Schrauben sitzen 0,1 mm höher und weiter vorne als die Löcher im Hotend. Beim Anziehen wird das Hotend dadurch nach oben und vorne in die Anlage gezogen.
