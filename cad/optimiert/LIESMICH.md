@@ -8,12 +8,13 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 
 | Datei | Anzahl | Was ist neu |
 |---|---|---|
-| `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne |
+| `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne, Leitkeil für den Frontlüfter |
 | `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
-| `Cowl_optimiert_T0` bis `T5` | je 1 | Luftkanäle bis kurz vor die Düse verlängert, größerer Winkel nach unten |
+| `Cowl_optimiert_T0` bis `T5` | je 1 | Magnete nachträglich einrastbar, Luftkanäle wie heute |
+| `Magnet_Teststueck` | 1 | nur zum Testen, wie fest die Magnete klemmen |
 
-Die STL liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der Oberseite. So wird die Hotend-Tasche ohne Stützen und maßhaltig gedruckt, außen sind Stützen nötig. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
+Die STL der Cowls und des Orbiter-Mounts liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der Oberseite. So wird die Hotend-Tasche ohne Stützen und maßhaltig gedruckt, außen sind Stützen nötig. `Druckkopf_optimiert_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf.
 
 ## Hotend-Aufnahme
 
@@ -29,20 +30,52 @@ Die STL liegen mit der Vorderseite auf dem Druckbett, die Hotend-Mounts mit der 
 - Düse gegenüber vorher: T0 0,6 mm und T1 bis T5 1,1 mm weiter vorne. **Danach Düsen-Offsets (Y) und Z neu einmessen.**
 - Material: ABS oder ASA.
 
-## Bauteilkühlung
+## Magnete im Cowl
 
-![Vorher und nachher](Kuehlung_vorher_nachher.png)
+![Magnete](Magnete_einrasten.png)
 
-Strömungssimulation (OpenFOAM, halber Kopf, stationär, Düse über einer Bauteilkante). Lüfterkennlinie 4010 angenommen: 3,62 CFM frei blasend (Herstellerangabe Gdstime 9500 U/min), 120 Pa Druck (Schätzung).
+- Alle acht Magnete (6x3 mm) werden nach dem Druck eingeschoben und rasten hinter kleinen Nasen ein. Keine Druckpause, kein Kleber.
+- Oben (2): von hinten in das runde Loch bis zum Anschlag drücken. Orbiter- und Hotend-Mount decken das Loch ab.
+- Vorne unten, stehend (2): von oben in den Schlitz, bevor der 4010-Lüfter eingesetzt wird. Der Lüfter deckt den Schlitz ab.
+- Vorne unten, liegend (2): von der Innenseite des Cowls nach außen schieben.
+- Hinten unten, liegend (2): von hinten einschieben. Die Backplate deckt den Schlitz ab.
+- Polung vor dem Einschieben prüfen. Beim Andocken ziehen die unteren Magnete gegen den geschlossenen Boden, nicht gegen die Nasen.
+- Zuerst `Magnet_Teststueck` drucken: drei Klemmweiten, 5,7 mm (1 Punkt), 5,8 mm (2 Punkte) und 5,9 mm (3 Punkte). Im Cowl steckt 5,8 mm. Zum Ändern `NECK` in `quellen/magnet.py` anpassen.
+- Die stehenden Magnete vorne unten sitzen 0,4 bis 0,6 mm höher als bisher, damit zwischen den Taschen eine Wand bleibt.
 
-| Luftgeschwindigkeit im Mittel | heute | neu |
+## Frontlüfter und Heatbreak
+
+![Leitkeil](Frontluefter_Teile.png)
+
+![Strömung](Frontluefter_vorher_nachher.png)
+
+- **Leitkeil** am Hotend-Mount: Der Kühlkörper ist auf einer Seite 5 mm schmaler als der Lüfter. Dort strömte ein Drittel der Luft ungenutzt vorbei. Der Keil schließt die Lücke und lenkt die Luft in die Rippen.
+- Die Hotend-Kabel sind im Modell nicht enthalten. Vor dem Zusammenbau prüfen, ob sie am Keil frei liegen.
+
+Strömungssimulation (OpenFOAM, ganzer Kopf T1 bis T5, stationär). Lüfterkennlinie 3010 angenommen: 4,6 CFM frei blasend (Sunon MF3010V2), 35 Pa Druck (Schätzung). Im Bild und in der Tabelle saß der Keil noch am Cowl statt am Mount. Eine Rechnung mit Keil am Mount und einem Trennblech ergab die gleiche Wärmeabgabe (0,29 W/K).
+
+| | ohne | mit Keil |
 |---|---|---|
-| direkt um die Düsenspitze (1 bis 4 mm) | 5,2 m/s | 6,4 m/s |
-| Oberfläche rundum (bis 8 mm) | 4,8 m/s | 5,8 m/s |
-| Seitenflächen, bis 3 mm unter der Kante | 2,5 m/s | 3,8 m/s |
-| Vorderseite, 0,3 mm vor der Wand, Mitte | 3,3 m/s | 1,7 m/s |
-| Heizblock seitlich | 0,9 m/s | 4,6 m/s |
+| Luft durch die Kühlrippen | 0,24 l/s | 0,34 l/s |
+| Luft, die seitlich am Kühlkörper vorbeigeht | 0,22 l/s | unter 0,01 l/s |
+| Wärmeabgabe des Kühlkörpers | 0,24 W/K | 0,29 W/K |
+| Luftgeschwindigkeit am Heizblock | 0,9 m/s | 0,9 m/s |
+| rund um die Düsenspitze | 0,2 m/s | 0,4 m/s |
 
-- Nachteile: An der Vorderseite treffen sich die beiden Luftströme, direkt an der Wand ist es dort langsamer. Am Heizblock kommt mehr Luft an: Silikonsocke nötig, PID mit laufendem Bauteillüfter neu einstellen.
-- Die Werte schwanken in der Simulation um etwa 5 bis 10 %. Gemessen ist nichts.
-- Der Druck der 4010-Lüfter begrenzt: Heute und neu kommt nur etwa ein Drittel der freien Luftmenge durch. Die Version mit 12000 U/min bringt laut Hersteller 4,17 statt 3,62 CFM.
+## Wärme: was aus ABS geht und was nicht
+
+Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Blech auch Wärmeleitung. Düse 270 °C, Bauraum 60 °C, Bauteillüfter aus. Oberfläche mit Silikonsocke mit 225 °C geschätzt. Das Modell rechnet eher zu heiß, wichtig ist der Vergleich mit dem heutigen Cowl. ABS wird ab etwa 105 °C weich.
+
+| Stelle | mit Socke | ohne Socke |
+|---|---|---|
+| Heutiger Cowl, Innenseite neben dem Heizblock | 140 °C | 164 °C |
+| Verlängerte Luftlippen (Abstand 3 mm) | 171 °C | 204 °C |
+| Kürzere Luftlippen (Abstand 5,5 mm) | 149 °C | 175 °C |
+| Trennblech unter dem Frontlüfter | 101 °C | 115 °C |
+| Hotend-Mount mit Leitkeil, heißeste Stelle | 96 °C | 106 °C |
+
+- **Trennblech verworfen:** aus ABS zu nah an der Erweichung.
+- **Verlängerte Luftkanäle verworfen:** zu heiß. Die kürzeren Varianten brachten mehr Luft rund um die Düse (6,8 statt 5,4 m/s), aber nur halb so viel vorne am Überhang (2,8 statt 6,0 m/s) und deutlich mehr Wind am Heizblock (5,4 statt 0,9 m/s).
+- Die Cowls behalten deshalb die heutigen Luftkanäle. Immer mit Silikonsocke drucken.
+
+Gedruckt und gemessen ist nichts davon.
