@@ -6,7 +6,7 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 
 - `Voron350_Original.step` / `.sc`
 - `Voron250_Original.step` / `.sc`
-- `Voron350_Leicht.sc`: 652 statt 1108 Teile, ohne Schrauben, Muttern, Lager-Kleinteile, Orbiter-Innenleben und Platinenbestückung. Panelklammern, MiniBFI, Displayrahmen und Heizblock sind vereinfacht (Abweichung unter 0,08 mm). Waben und alle übrigen Druckteile sind unverändert
+- `Voron350_Leicht.sc`: 658 statt 1114 Teile, ohne Schrauben, Muttern, Lager-Kleinteile, Orbiter-Innenleben und Platinenbestückung. Panelklammern, MiniBFI, Displayrahmen und Heizblock sind vereinfacht (Abweichung unter 0,08 mm). Waben und alle übrigen Druckteile sind unverändert
 
 ![Druckköpfe](Druckkoepfe.png)
 
