@@ -46,7 +46,7 @@ Die großen Dateien liegen nur auf dem PC (`cad/original`, von Git ausgenommen):
 ## Angenommen, nicht gemessen
 
 - Höhe der Spulenhalter
-- Zuordnung der Bambumounts (vorne bei T0, hinten bei T1 bis T5) aus Namen und Passform abgeleitet
+- Zuordnung der Bambumounts (vorne bei T0, hinten bei T1 bis T5) aus Namen und Passform abgeleitet; die Drehrichtung der Hotends (Schrift bei T0 vorne, sonst hinten) ist bestätigt
 - Der Heizblock überschneidet sich unten mit der Vorderkante des Eddy-Sensors (T0 rund 1 mm, T1 bis T5 rund 1,5 mm). Am Drucker nachmessen
 - Zwei Klötzchen "Addon (1) (2)" aus dem DragonBurner-Dokument sind entfallen, sie steckten zur Hälfte in der Backplate V2
 - Mittlere Wabeneinsätze am Rand umlaufend um 0,02 mm beschnitten, weil dort zwei Löcher den Rand genau berührten
