@@ -68,6 +68,8 @@ Strömungssimulation (OpenFOAM, ganzer Kopf T1 bis T5, stationär). Lüfterkennl
 
 ## Wärme: was aus ABS geht und was nicht
 
+![Hitze](Simulation_Hitze.png)
+
 Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Blech auch Wärmeleitung. Düse 270 °C, Bauraum 60 °C, Bauteillüfter aus. Oberfläche mit Silikonsocke mit 225 °C geschätzt. Das Modell rechnet eher zu heiß, wichtig ist der Vergleich mit dem heutigen Cowl. ABS wird ab etwa 105 °C weich.
 
 | Stelle | mit Socke | ohne Socke |
@@ -80,6 +82,8 @@ Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Ble
 
 - **Trennblech verworfen:** aus ABS zu nah an der Erweichung.
 - **Verlängerte Luftkanäle verworfen:** zu heiß. Die kürzeren Varianten brachten mehr Luft rund um die Düse (6,8 statt 5,4 m/s), aber nur halb so viel vorne am Überhang (2,8 statt 6,0 m/s) und deutlich mehr Wind am Heizblock (5,4 statt 0,9 m/s).
+![Bauteilkühlung](Simulation_Bauteilkuehlung.png)
+
 - Die Cowls behalten deshalb die heutigen Luftkanäle. Immer mit Silikonsocke drucken.
 
 Gedruckt und gemessen ist nichts davon.
