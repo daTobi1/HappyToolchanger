@@ -59,13 +59,13 @@ def vorn():   # D: einteilig, von vorn waagerecht in die vordere Profilnut gesch
 def winkel():   # Haltewinkel: auf der Werkbank unter das Dock geschraubt, im Drucker waagerecht von innen in die hintere Profilnut
     w=bx(-33,33,-53.2,-48.4,PT-17,PT)
     for sx in(-1,1):
-        w=w.fuse(bx(min(sx*15.5,sx*33),max(sx*15.5,sx*33),-53.2,-30.5,PT-4,PT))
-        for x0 in(15.5,30): w=w.fuse(yz([(-48.5,PT-17),(-48.5,PT-3.9),(-35.4,PT-3.9)],min(sx*x0,sx*(x0+3)),max(sx*x0,sx*(x0+3))))
+        w=w.fuse(bx(min(sx*15.5,sx*33),max(sx*15.5,sx*33),-53.2,-30.5,PT-6,PT))
+        for x0 in(15.5,30): w=w.fuse(yz([(-48.5,PT-17),(-48.5,PT-5.9),(-37.4,PT-5.9)],min(sx*x0,sx*(x0+3)),max(sx*x0,sx*(x0+3))))
     w=w.clean()
     for x,y in PZ: w=w.fuse(raute(x,y,3.0,PT-.01,PT+2.6).cut(raute(x,y,3.6,PT+2.0,PT+3).cut(cq.Solid.makeCone(3.3,2.2,.62,V(x,y,PT+2.0),V(0,0,1)))))   # Zapfen mit Einfuehrschraege
     w=w.clean()
-    for sx in(-1,1): w=w.cut(cy(sx*24.25,PT-10,-54,-48,4.4))
-    for x,y in WS: w=w.cut(cz(x,y,PT-5,PT+1,3.4)).cut(cq.Solid.makeCone(3.2,1.7,1.5,V(x,y,PT-4.001),V(0,0,1)))
+    for sx in(-1,1): w=w.cut(cy(sx*24.25,PT-10,-54,-48,4.4)).cut(bx(sx*24.25-4.6,sx*24.25+4.6,-48.4,-45.8,PT-6.1,PT-4.6))   # Linsenkopf M4 (7,6 x 2,2): Freiraum unter der Lasche
+    for x,y in WS: w=w.cut(cz(x,y,PT-7,PT+1,3.4)).cut(cz(x,y,PT-6.1,PT-2.8,6.0))   # Zylinderkopf M3 versenkt (Kopf 5,5 x 3)
     return gross(w)
 def rippen(k,P,n):   # kleine Quetschrippen
     for p in P: k=k.fuse(p)

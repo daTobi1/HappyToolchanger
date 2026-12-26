@@ -22,12 +22,12 @@ Das Dock-Profil sitzt bündig in der vorderen Rahmenebene. Daraus folgt:
 
 Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruckter **Haltewinkel** (9 g):
 
-- Auf der Werkbank wird er mit vier Senkschrauben M3x10 von unten an das Dock geschraubt. Die Schrauben
-  schneiden sich ihr Gewinde selbst in die vorgedruckten 2,8-mm-Löcher.
+- Auf der Werkbank wird er mit vier Zylinderkopfschrauben M3x10 von unten an das Dock geschraubt. Die Schrauben
+  schneiden sich ihr Gewinde selbst in die vorgedruckten 2,8-mm-Löcher. Die Köpfe sind versenkt.
 - Zwei rautenförmige **Passzapfen** am Winkel greifen in Taschen unten im Dock (`Dock_Passzapfen.png`). Damit sitzt
   der Winkel nur in einer Lage, gerade und ohne Spiel der Schraubenlöcher. Die linke Tasche passt genau, die
   rechte ist in der Breite 0,5 mm länger und gleicht Schwund aus.
-- Im Drucker liegt die Leiste des Winkels an der Rückseite des Profils. Zwei M4-Schrauben gehen waagerecht
+- Im Drucker liegt die Leiste des Winkels an der Rückseite des Profils. Zwei Linsenkopfschrauben M4x10 gehen waagerecht
   in Nutensteine in der **hinteren** Profilnut. Den Schraubendreher setzt du gerade von innen an, unter dem
   Dock hindurch (siehe `Dock_Zugang.png`).
 - Die Leiste an der Profilrückseite und die Auflage auf dem Profil richten das Dock aus: parallel zum Profil,
@@ -41,7 +41,7 @@ Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruck
 | | A: zweiteilig | C: einteilig |
 |---|---|---|
 | Teile je Dock | Unterteil + Rahmen + Haltewinkel | Dock + Haltewinkel |
-| Gewicht (gerechnet) | 37,2 g + 21,8 g + 9,0 g | 59,0 g + 9,0 g |
+| Gewicht (gerechnet) | 37,1 g + 21,7 g + 9,8 g, mit hinterer Platte 7,6 g mehr | 58,9 g + 9,8 g, mit hinterer Platte 7,6 g mehr |
 | Ausrichtung am Profil | Haltewinkel an der Profilrückseite | Haltewinkel an der Profilrückseite |
 | Rahmen rechtwinklig zum Unterteil | über zwei Schrauben, auf der Werkbank | fest eingedruckt |
 | Platzbedarf im Drucker | wie heute | wie heute |
@@ -50,6 +50,20 @@ Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruck
 **Einteilig (nur C):** Rahmen und Unterteil sind ein Stück. Der Rahmen kann nicht mehr schief oder verdreht
 angeschraubt werden, es gibt eine Fuge weniger und ein Teil weniger. Nachteil: beim Wechsel muss immer das
 ganze Dock neu gedruckt werden.
+
+## Hintere Platte fest am Dock
+
+Die hintere Platte aus Fusion („350er Spacer“), die heute mit zwei M3-Schrauben und Langlöchern hinten ans
+Dock geschraubt wird, gibt es jetzt fest angedruckt (`Dock_hintere_Platte.png`):
+
+- `variante-C/Dock_einteilig_mit_hinterer_Platte.stl`: Dock, Rahmen und hintere Platte in einem Teil
+- `variante-A/Dock_Unterteil_mit_hinterer_Platte.stl`: Unterteil und hintere Platte in einem Teil
+
+Es entfallen zwei Schrauben und zwei Einschmelzmuttern je Dock, und die Platte kann nicht mehr schief sitzen.
+Dafür ist die Höhe nicht mehr verstellbar. Sie sitzt 0,3 mm unter der Mittelstellung der Langlöcher. In
+meinem Modell hat die Backplate dann 0,1 mm Luft zur Platte, in der Mittelstellung würde sie 0,2 mm
+aufsitzen. **Bitte prüfen:** Wenn deine Platten heute deutlich anders in den Langlöchern stehen, sag mir die
+Stellung, dann passe ich die Höhe an. Die Dateien ohne Platte bleiben daneben erhalten.
 
 ## Magnete nachträglich einsetzen
 
@@ -71,10 +85,10 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
 
 1. Magnete und Stopfen einsetzen.
 2. Auf der Werkbank: bei A den Rahmen mit 2x M4x25 und Muttern auf das Unterteil schrauben. Dann den
-   Haltewinkel mit 4x M3x10 Senkkopf von unten anschrauben.
+   Haltewinkel mit 4x M3x10 Zylinderkopf von unten anschrauben.
 3. Zwei M4-Nutensteine in die hintere Profilnut legen.
 4. Gantry nach unten fahren. Dock von oben aufsetzen, die Leiste des Winkels gleitet hinter das Profil.
-5. Seitlich an das Nachbardock schieben, nach unten drücken und die zwei M4x8 gerade von innen anziehen.
+5. Seitlich an das Nachbardock schieben, nach unten drücken und die zwei Linsenkopfschrauben M4x10 gerade von innen anziehen.
 
 ## Druck
 
@@ -126,5 +140,5 @@ bleiben sollen, zum Beispiel in zwei Farben.
 ## Dateien
 
 - `variante-X/*.stl`: Druckdateien in Drucklage, `*.step`: Einzelteile, `Dock_Variante_X_komplett.step`: Zusammenbau mit Magneten und Stopfen
-- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`: Bilder
+- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`, `Dock_hintere_Platte.png`: Bilder
 - `quellen/`: Skripte, mit denen die Teile erzeugt und geprüft wurden

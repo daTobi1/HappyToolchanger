@@ -16,7 +16,7 @@ def platte(P,datei):
     X=np.vstack(X); X[:,0]-=X[:,0].mean(); schreib(X,np.vstack(F),datei)
 BETT=((1,0,0),90)   # Vorderseite auf das Druckbett
 S={k:L('st_'+k) for k in('rund','oben','unten','lang')}; LIEG=((1,0,0),90)
-for v,T in(('A',[('Dock_Unterteil',L('uA')),('Dock_Rahmen',L('rahmen'))]),('C',[('Dock_einteilig',L('eins'))])):
+for v,T in(('A',[('Dock_Unterteil',L('uA')),('Dock_Unterteil_mit_hinterer_Platte',L('uAS')),('Dock_Rahmen',L('rahmen'))]),('C',[('Dock_einteilig',L('eins')),('Dock_einteilig_mit_hinterer_Platte',L('einsS'))])):
     d='dock/variante-%s/'%v; os.makedirs(d,exist_ok=True)
     T=T+[('Haltewinkel',L('winkel'))]
     for n,s in T:
