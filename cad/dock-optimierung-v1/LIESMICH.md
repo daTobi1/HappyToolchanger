@@ -60,10 +60,22 @@ Dock geschraubt wird, gibt es jetzt fest angedruckt (`Dock_hintere_Platte.png`):
 - `variante-A/Dock_Unterteil_mit_hinterer_Platte.stl`: Unterteil und hintere Platte in einem Teil
 
 Es entfallen zwei Schrauben und zwei Einschmelzmuttern je Dock, und die Platte kann nicht mehr schief sitzen.
-Dafür ist die Höhe nicht mehr verstellbar. Sie sitzt 0,3 mm unter der Mittelstellung der Langlöcher. In
-meinem Modell hat die Backplate dann 0,1 mm Luft zur Platte, in der Mittelstellung würde sie 0,2 mm
-aufsitzen. **Bitte prüfen:** Wenn deine Platten heute deutlich anders in den Langlöchern stehen, sag mir die
-Stellung, dann passe ich die Höhe an. Die Dateien ohne Platte bleiben daneben erhalten.
+
+### Druckkopf rechtwinklig halten: zwei Stellschrauben
+
+Gemessen am Modell: Das Cowl liegt im Dock auf ganzer Länge flach auf (42 mm), dahinter steht der Fuß der
+Backplate 9 mm frei über der hinteren Platte. Kippt der Kopf nach hinten, dreht er um die Hinterkante des
+Docks. Weil der Hebel so kurz ist, machen schon 0,1 mm Luft unter dem Fuß etwa 0,6° Schräglage. So genau
+druckt kein Drucker, deshalb reicht eine fest gedruckte Höhe allein nicht.
+
+Lösung (`Dock_Stellschrauben.png`): Die gedruckte Auflage liegt 0,4 mm unter dem Fuß. Zwei
+**Zylinderkopfschrauben M3x12** kommen von unten durch die Platte (bei x = ±18,5 mm) und stützen den Fuß links
+und rechts. Sie schneiden ihr Gewinde selbst (Loch 2,8 mm, 9 mm tragende Länge) und halten dadurch ihre
+Stellung. Stellbereich: von unter der Auflage bis gut 2 mm darüber.
+
+Einstellen: Druckkopf ins Dock setzen, beide Schrauben von unten eindrehen, bis sie den Fuß gerade berühren
+und der Kopf rechtwinklig steht. Mit links und rechts lässt sich auch seitliches Kippen ausgleichen. Die
+Lippe hinten an der Platte bleibt und hält den Fuß gegen Zurückrutschen.
 
 ## Magnete nachträglich einsetzen
 
@@ -140,5 +152,5 @@ bleiben sollen, zum Beispiel in zwei Farben.
 ## Dateien
 
 - `variante-X/*.stl`: Druckdateien in Drucklage, `*.step`: Einzelteile, `Dock_Variante_X_komplett.step`: Zusammenbau mit Magneten und Stopfen
-- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`, `Dock_hintere_Platte.png`: Bilder
+- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`, `Dock_hintere_Platte.png`, `Dock_Stellschrauben.png`: Bilder
 - `quellen/`: Skripte, mit denen die Teile erzeugt und geprüft wurden
