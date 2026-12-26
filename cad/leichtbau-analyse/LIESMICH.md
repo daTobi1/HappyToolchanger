@@ -75,10 +75,10 @@ Verbund aus Backplate, Hotend-Mount mit Orbiter-Platte, Spacer und Cowl. Wände 
 | 3 | 15 % | 48,4 g | 0,094 | 0,111 | 0,024 | 158 / 192 Hz |
 | 2 | 40 % | 46,3 g | 0,108 | 0,125 | 0,030 | 143 / 177 Hz |
 | 2 | 25 % | 40,1 g | 0,139 | 0,159 | 0,038 | 132 / 160 Hz |
-| 2 | 15 % | 35,9 g | 0,172 | 0,196 | 0,045 | 131 / 149 Hz |
+| 2 | 15 % | 35,9 g | 0,172 | 0,196 | 0,045 | 131 / 149 Hz (erste 119 Hz) |
 | voll | 100 % | 71,4 g | 0,052 | 0,064 | 0,016 | 193 / 241 Hz |
 
-Die erste Eigenfrequenz liegt immer bei etwa 130 Hz und hängt kaum von den Einstellungen ab.
+Die erste Eigenfrequenz liegt sonst immer bei etwa 130 Hz und hängt kaum von den Einstellungen ab.
 
 ### Je Teil getrennt
 
