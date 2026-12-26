@@ -24,6 +24,9 @@ Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruck
 
 - Auf der Werkbank wird er mit vier Senkschrauben M3x10 von unten an das Dock geschraubt. Die Schrauben
   schneiden sich ihr Gewinde selbst in die vorgedruckten 2,8-mm-Löcher.
+- Zwei rautenförmige **Passzapfen** am Winkel greifen in Taschen unten im Dock (`Dock_Passzapfen.png`). Damit sitzt
+  der Winkel nur in einer Lage, gerade und ohne Spiel der Schraubenlöcher. Die linke Tasche passt genau, die
+  rechte ist in der Breite 0,5 mm länger und gleicht Schwund aus.
 - Im Drucker liegt die Leiste des Winkels an der Rückseite des Profils. Zwei M4-Schrauben gehen waagerecht
   in Nutensteine in der **hinteren** Profilnut. Den Schraubendreher setzt du gerade von innen an, unter dem
   Dock hindurch (siehe `Dock_Zugang.png`).
@@ -122,5 +125,5 @@ bleiben sollen, zum Beispiel in zwei Farben.
 ## Dateien
 
 - `variante-X/*.stl`: Druckdateien in Drucklage, `*.step`: Einzelteile, `Dock_Variante_X_komplett.step`: Zusammenbau mit Magneten und Stopfen
-- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`: Bilder
+- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`: Bilder
 - `quellen/`: Skripte, mit denen die Teile erzeugt und geprüft wurden

@@ -12,6 +12,8 @@ def gross(s):
 PY=-63.2; PT=-45.9          # Profil 2020: Nutmitte y, Oberkante z
 MB=[(-19.69,-52.99),(-19.69,-20.39),(19.69,-52.99),(19.69,-20.39)]; MBZ=(-37.14,-33.94)   # Magnete im Unterteil (Achse z)
 WS=[(sx*24.5,y) for sx in(-1,1) for y in(-43.5,-35.0)]   # Haltewinkel: Schrauben ins Unterteil
+PZ=[(-19.0,-39.25),(19.0,-39.25)]   # Passzapfen am Haltewinkel (Raute, druckt ohne Stuetze), Taschen im Unterteil
+def raute(x,y,r,z0,z1,lang=0): return cq.Workplane('XY',origin=(0,0,z0)).polyline([(x-r-lang,y),(x-lang,y+r)]+([(x+lang,y+r)] if lang else [])+[(x+r+lang,y),(x+lang,y-r)]+([(x-lang,y-r)] if lang else [])).close().extrude(z1-z0).val()
 MFO=[(-18.48,26.93),(18.52,26.93)]; MFU=[(-19.7,-27.05),(19.69,-27.05)]; MFY=(-60.72,-57.42)   # Magnete im Rahmen (Achse y)
 def keil(hinten=-60.5,quetsch=False):
     k=yz([(hinten,PT+.02),(hinten,PT-1.4),(-64.4,PT-1.4),(-65.8,PT+.02)],-30,30)
@@ -27,7 +29,8 @@ def unterteil(var,mk=True):
     if mk:
         b=b.fuse(keil())
         for x in(-19.5,19.5): b=b.cut(cz(x,PY,PT-3,PT+1,4.3)).cut(cq.Workplane('XY',origin=(x,PY,PT-2)).polygon(6,7.3/0.866).extrude(5.4).val())   # Mutter M4 von unten: Rahmen wird auf der Werkbank verschraubt
-    for x,y in WS: b=b.cut(cz(x,y,PT-2,PT+8.5,2.8))   # Schrauben M3 fuer den Haltewinkel
+    for x,y in WS: b=b.cut(cz(x,y,PT-2,PT+8.5,2.8))
+    for i,(x,y) in enumerate(PZ): b=b.cut(raute(x,y,3.08,PT-2,PT+3.4,.25*i))   # linke Tasche genau, rechte in x 0,5 mm laenger (gleicht Schwund aus)   # Schrauben M3 fuer den Haltewinkel
     return gross(b)
 def rahmen(seite=False):
     f=L('dkf_p')
@@ -56,6 +59,8 @@ def winkel():   # Haltewinkel: auf der Werkbank unter das Dock geschraubt, im Dr
     for sx in(-1,1):
         w=w.fuse(bx(min(sx*15.5,sx*33),max(sx*15.5,sx*33),-53.2,-30.5,PT-4,PT))
         for x0 in(15.5,30): w=w.fuse(yz([(-48.5,PT-17),(-48.5,PT-3.9),(-35.4,PT-3.9)],min(sx*x0,sx*(x0+3)),max(sx*x0,sx*(x0+3))))
+    w=w.clean()
+    for x,y in PZ: w=w.fuse(raute(x,y,3.0,PT-.01,PT+2.6).cut(raute(x,y,3.6,PT+2.0,PT+3).cut(cq.Solid.makeCone(3.3,2.2,.62,V(x,y,PT+2.0),V(0,0,1)))))   # Zapfen mit Einfuehrschraege
     w=w.clean()
     for sx in(-1,1): w=w.cut(cy(sx*24.25,PT-10,-54,-48,4.4))
     for x,y in WS: w=w.cut(cz(x,y,PT-5,PT+1,3.4)).cut(cq.Solid.makeCone(3.2,1.7,1.5,V(x,y,PT-4.001),V(0,0,1)))
