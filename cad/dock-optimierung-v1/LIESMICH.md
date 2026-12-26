@@ -91,9 +91,10 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
 - Einstellungen: 0,2 mm Schichthöhe, 4 Wände, 5 Boden- und Deckschichten, 40 % Füllung, Bett 105 bis 110 °C,
   Kammer 20 bis 30 Minuten vorheizen, Bauteillüfter aus (bei den Brücken höchstens 30 %).
 - Rand (Brim) 5 mm oder Mausohren an den Ecken. Nach dem Druck in der geschlossenen Kammer abkühlen lassen.
-- Am ehesten verzieht sich das einteilige Dock C: größte Auflage (etwa 71 x 81 mm), scharfe Ecken und ein
-  Dick-dünn-Sprung vom Unterteil zum Rahmen. Neigt der Drucker bei ABS zum Verziehen, ist Variante A sicherer.
-- Die Ecken der Auflage sind nicht abgerundet, das würde die Außenform des Docks ändern.
+- Am ehesten verzieht sich das einteilige Dock C: größte Auflage (etwa 71 x 81 mm) und scharfe Außenecken. Neigt der Drucker bei ABS zum Verziehen, ist Variante A sicherer.
+- Beim einteiligen Dock C sind die Innenecken zwischen Rahmenschenkeln und Unterteil mit R4,4 ausgerundet
+  (`Dock_Ausrundung.png`). Das macht den Dick-dünn-Übergang weicher und nimmt die Kerbe aus der Ecke.
+- Die äußeren Ecken der Auflage sind nicht abgerundet, das würde die Außenform des Docks ändern.
 - Die Auflagefläche zum Profil steht beim Druck senkrecht. Sie bleibt gerade, solange sich keine Ecke hebt.
   Nach dem Druck mit einem Lineal oder auf dem Profil prüfen.
 
@@ -125,5 +126,5 @@ bleiben sollen, zum Beispiel in zwei Farben.
 ## Dateien
 
 - `variante-X/*.stl`: Druckdateien in Drucklage, `*.step`: Einzelteile, `Dock_Variante_X_komplett.step`: Zusammenbau mit Magneten und Stopfen
-- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`: Bilder
+- `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`: Bilder
 - `quellen/`: Skripte, mit denen die Teile erzeugt und geprüft wurden

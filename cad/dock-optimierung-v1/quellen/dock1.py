@@ -43,6 +43,8 @@ def einteilig(mk=True):
     b=unterteil('A',mk); f=rahmen(); u=b.fuse(f).fuse(bx(-25.4,25.4,-70.03,-69.6,PT,-33.4))
     f0=b.intersect(bx(-34.0,34.0,-69.4,-69.3,-60,0)); q=cq.Compound.makeCompound([cq.Solid.extrudeLinear(w,V(0,-.75,0)) for w in f0.Faces() if abs(w.normalAt().y)>.99 and w.Center().y<-69.35]); u=u.fuse(q.intersect(bx(-40,40,-70.03,-69,-60,0)))
     u=u.fuse(bx(-25.4,-13.4,-69.9,-56.9,-36.6,-33.4).fuse(bx(13.4,25.4,-69.9,-56.9,-36.6,-33.4)))   # Fuge zwischen Rahmenfuss und Unterteil fuellen
+    for sx in(-1,1):   # Ausrundung R4,4 in der Innenecke Rahmenschenkel/Unterteil: weicher Dick-duenn-Uebergang, weniger Verzug und Kerbwirkung
+        u=u.fuse(bx(min(sx*25.3,sx*29.85),max(sx*25.3,sx*29.85),-70.03,-56.8,-21.2,-16.5).cut(cy(sx*29.85,-16.5,-71,-56,8.8)))
     for x in(-19.5,19.5): u=u.cut(cz(x,PY,PT-3,-21.9,4.2))
     for x,z in MFU: u=u.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],PT-2,z)).cut(cy(x,z,MFY[0],MFY[1],6.1))   # einteilig: Schlitz von unten durch das Unterteil, das Profil deckt ihn ab
     return gross(u)
