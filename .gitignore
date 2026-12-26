@@ -51,6 +51,7 @@ docs/backups/
 !/cad/optimierung-v*/
 !/cad/dock-optimierung-v*/
 !/cad/leichtbau-analyse/
+!/cad/druckpaket-v*/
 /cad/original/*.step
 /cad/original/*.sc
 /cad/neu/Voron*_StealthChanger.*

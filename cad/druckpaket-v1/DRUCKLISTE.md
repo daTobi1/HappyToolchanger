@@ -1,0 +1,64 @@
+# Druckpaket v1: optimierte Variante komplett
+
+Stand 26. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, noch nichts gedruckt.
+**Erst einen Kopf und ein Dock drucken und ausprobieren, dann den Rest.**
+
+Das Paket enthält die empfohlenen Stände:
+
+- **Druckkopf:** Cowl aus `optimierung-v2` (geschlossene Front, Frontlüfter von hinten, Ringkanal um die Düse, Magnete nachträglich). Es passt zu den heutigen Mounts. Hotend-Mount, Orbiter-Mount, Spacer, Backplate und SHT36-Halter bleiben, wie sie sind.
+- **Dock:** Variante C aus `dock-optimierung-v1` (Rahmen und Unterteil ein Teil, Haltewinkel von hinten am Profil, Magnete nachträglich, Spalt vorn 1,0 mm).
+
+Die Dateien hier sind Kopien. Beschreibung, STEP-Dateien und Rechnungen stehen in den beiden Ursprungsordnern.
+
+## Was drucken
+
+| Datei | je Werkzeug | 350er (6 Werkzeuge) | 250er (4 Werkzeuge) |
+|---|---|---|---|
+| `druckkopf/Cowl_v2_T0` bis `T5` | 1, passend zur Nummer | T0 bis T5 | T0 bis T3 |
+| `druckkopf/Magnet_Sicherungen_1_Cowl` | 1 Platte (8 Stopfen) | 6 | 4 |
+| `dock/Dock_einteilig_mit_hinterer_Platte` oder `dock/Dock_einteilig` | 1 | 6 | 4 |
+| `dock/Haltewinkel` | 1 | 6 | 4 |
+| `dock/Magnet_Stopfen_1_Dock` | 1 Platte (8 Stopfen) | 6 | 4 |
+| `druckkopf/Magnet_Teststueck` | | 1 Mal insgesamt, zuerst | |
+
+- T0 hat das um 180 Grad gedrehte Hotend, deshalb ein eigenes Cowl. Der 250er nimmt dieselben Cowls T0 bis T3.
+- **Welches Dock:** `Dock_einteilig_mit_hinterer_Platte` überall dort, wo heute die hintere Platte an das Dock geschraubt ist. Sie ist dann fest angedruckt und entfällt als Einzelteil. `Dock_einteilig` dort, wo heute keine Platte sitzt.
+
+## Einstellungen
+
+- ABS oder ASA, Schicht 0,2 mm, 4 Wände, 40 % Füllung, 5 Deck- und Bodenschichten.
+- Ohne Stützen. Alle STL liegen schon richtig: Cowl und Dock mit der Vorderseite auf dem Bett, Haltewinkel mit der Anlagefläche zum Profil auf dem Bett.
+- Für Brücken und Überhänge etwas Bauteillüfter. Geschlossener, warmer Bauraum gegen Verzug.
+- Zuerst das Teststück drucken und prüfen, wie fest ein Magnet 6x3 mm und ein Stopfen klemmen. Bei Bedarf Fluss oder Lochausgleich anpassen.
+
+## Was man dazu braucht (je Werkzeug)
+
+| Teil | Anzahl | wofür |
+|---|---|---|
+| Magnet 6x3 mm | 8 für das Cowl, 8 für das Dock | wie heute, können aus den alten Teilen übernommen werden |
+| M3x10 Zylinderkopf | 4 | Haltewinkel an das Dock, schneidet sich in die 2,8-mm-Löcher |
+| M4x10 Linsenkopf mit M4-Nutenstein | 2 | Haltewinkel an die hintere Nut des 2020-Profils |
+| M3x12 Zylinderkopf | 2 | Stellschrauben unter dem Fuß der Backplate, nur beim Dock mit hinterer Platte |
+
+Die Schrauben am Druckkopf bleiben die heutigen.
+
+## Reihenfolge
+
+1. Teststück, dann ein Cowl (am besten T1) und ein Dock mit Winkel und Stopfen drucken.
+2. Magnete mit richtiger Polung einsetzen. Vor dem Eindrücken der Stopfen mit dem Gegenstück prüfen, dass jeder Magnet anzieht.
+3. Kopf umbauen: Lüfter von hinten ins Cowl schieben, Hotend mit Mount von hinten einschieben, verschrauben wie heute.
+4. Dock: Haltewinkel auf der Werkbank anschrauben, im Drucker an der hinteren Profilnut befestigen, Stellschrauben einstellen.
+5. Andocken von Hand und langsam per Makro testen. Danach Düsen-Offsets, Z und die Dock-Position neu einmessen, PID bei laufendem Bauteillüfter neu einmessen.
+6. Wenn alles passt, die übrigen Werkzeuge drucken.
+
+## Geprüft
+
+- Alle sechs Cowls gegen Dock und Haltewinkel im angedockten Zustand: keine Überschneidung.
+- Dock und Haltewinkel gegen Backplate, Hotend (beide Lagen), Eddy, Lüfter, Mounts, Zapfen und Magnete: keine Überschneidung.
+- Am ganzen Drucker (350er mit 6 Docks, 250er mit 4): kein festes Teil im Bereich des Haltewinkels und des Schraubendreherwegs.
+
+## Vorher am Drucker ansehen
+
+- Die hintere Nut des Dock-Profils muss frei sein, und unter dem Dock hinter dem Profil müssen 17 mm frei sein.
+- Der Spalt vorn (1,0 mm) und die Höhe der hinteren Platte beruhen auf der Lage der Teile im Modell. Am ersten Dock nachmessen.
+- Das Lüfterkabel ist im Modell nicht enthalten.
