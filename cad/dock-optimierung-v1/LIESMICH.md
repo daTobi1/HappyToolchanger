@@ -180,3 +180,5 @@ Am einteiligen Dock (Variante C), Drucklage Vorderseite auf dem Bett:
 Was bleibt: runde Löcher quer zur Druckrichtung (Magnetbohrungen 6,2 mm, Schraubenlöcher), Brücken über die Magnetschlitze (6,2 mm) und eine Brücke von 9,4 mm im Unterteil, beidseitig aufliegend. Sonst hängt nirgends mehr als 1,7 mm frei.
 
 Geprüft nach der Änderung: Körper gültig, ein Stück. Keine Überschneidung mit allen sechs Cowls, Backplate, Hotend, Eddy, Lüfter, Mounts, Profil und Haltewinkel. Magnete und ihre Einschubwege frei. Gewicht voll gerechnet: einteilig 69 g, mit hinterer Platte 78 g.
+
+**Nachtrag Zapfen am Haltewinkel:** Die Unterkante der beiden Passzapfen stand in Drucklage waagerecht 2,6 mm frei aus der Wand. Sie steigt jetzt von der Wand weg mit 45 Grad an. Je 0,2-mm-Schicht wächst der Zapfen höchstens 0,28 mm über die Schicht darunter hinaus (an der Kante, wo zwei Schrägen zusammenlaufen). Die Taschen im Dock sind unverändert.
