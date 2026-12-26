@@ -15,7 +15,6 @@ for i in range(2): T+=[HINTEN.translate(V(i*9,-2.2,0)),VORN.translate(V(i*9,2.5,
 _a=cq.Shape.importBrep('stopfen.brep')
 for i,q in enumerate((_a,_a.mirror('YZ'))): q=q.rotate(V(0,0,0),V(0,1,0),180); g=q.BoundingBox(); T.append(q.translate(V(i*9-(g.xmin+g.xmax)/2,-8.5-(g.ymin+g.ymax)/2,-g.zmin)))
 cq.exporters.export(cq.Workplane(obj=_a),'opt/Magnet_Sicherung_liegend.step')
-b=cq.Shape.importBrep('blende.brep'); cq.exporters.export(cq.Workplane(obj=b),'opt/Luefter_Blende.step'); q=b.rotate(V(0,0,0),V(1,0,0),90); g=q.BoundingBox(); q=q.translate(V(0,-(g.ymin+g.ymax)/2,-g.zmin)); S_=teil(q); assert 'No error' in S_[3]; schreib(S_[0],S_[1],'opt/Luefter_Blende.stl'); print('Blende',[round(v,2) for v in(g.xlen,g.ylen,g.zlen)],'Auflage',round(sum(f.Area() for f in q.Faces() if abs(f.Center().z)<.01)))
 # Rundstopfen steht auf dem breiten Ende
 for n,p in(('Magnet_Sicherung_hinten',HINTEN),('Magnet_Sicherung_vorn',VORN),('Magnet_Sicherung_oben',OBEN)): cq.exporters.export(cq.Workplane(obj=p),'opt/%s.step'%n)
 c=cq.Compound.makeCompound(T); cq.exporters.exportStl(cq.Workplane(obj=c),'opt/Magnet_Sicherungen_1_Cowl.stl',.01,.2) if hasattr(cq.exporters,'exportStl') else cq.exporters.export(cq.Workplane(obj=c),'opt/Magnet_Sicherungen_1_Cowl.stl',tolerance=.01,angularTolerance=.2)

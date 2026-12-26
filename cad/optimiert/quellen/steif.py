@@ -32,4 +32,5 @@ def lauf(f,h=(.5,1.,1.)):
     e=(G[:,:,None]*3+np.arange(3)).reshape(len(G),24); K=ke(h); A=S.csr_matrix((np.tile(K.ravel(),len(G)),(np.repeat(e,24,1).ravel(),np.tile(e,(1,24)).ravel())),(3*len(u),)*2)
     nc,lb=S.csgraph.connected_components(A); big=lb==np.bincount(lb).argmax(); fest=np.repeat((X[:,2]>17)&(X[:,1]>-45),3)|~big; fr=~fest; F=np.zeros(3*len(u)); b=np.where((X[:,2]<-32)&(np.abs(X[:,0])>16)&big[::3])[0]; F[3*b]=10/len(b)
     J=1/A.diagonal()[fr]; x=np.zeros(3*len(u)); B_=A[fr][:,fr]; lu=SL.splu(B_.tocsc(),permc_spec='MMD_AT_PLUS_A',diag_pivot_thresh=0,options=dict(SymmetricMode=True)); y=lu.solve(F[fr]); inf=0; x[fr]=y; print(f,'Elemente',len(I),'Verschiebung unten bei 10 N seitlich: %.3f mm'%x[3*b].mean(),'inf',inf,flush=True)
-for f in sys.argv[1:]: lauf(f)
+if __name__=="__main__":
+    for f in sys.argv[1:]: lauf(f)

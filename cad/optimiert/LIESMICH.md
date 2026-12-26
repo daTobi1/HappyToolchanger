@@ -12,11 +12,10 @@ Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobier
 
 | Datei | Anzahl | Was ist neu |
 |---|---|---|
-| `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne, Leitkeil für den Frontlüfter |
+| `Hotend_Mount_optimiert_T0` | 1 | 5-mm-Spacer integriert, geschlossene Hotend-Tasche mit Stufe und Feder, Hotend weiter vorne, Leitkeil für den Frontlüfter, schmalere Nut passend zu den Schienen des neuen Cowls |
 | `Hotend_Mount_optimiert_T1-T5` | je Kopf 1 | wie T0, Stufe und Feder für das andersherum eingebaute Hotend |
 | `Orbiter_Mount_optimiert` | je Kopf 1, gleich für T0 bis T5 | 5-mm-Spacer integriert, Orbiter wandert mit nach vorne |
-| `Cowl_optimiert_T0` bis `T5` | je 1 | Ringkanal um die Düse, Frontlüfter wird von vorne eingesetzt, Magnete nachträglich einrastbar |
-| `Luefter_Blende` | 1 je Cowl | verdeckt und hält den Frontlüfter, passt für T0 bis T5 |
+| `Cowl_optimiert_T0` bis `T5` | je 1 | geschlossene Front aus einem Stück, Frontlüfter kommt von hinten hinein, Ringkanal um die Düse, Magnete nachträglich einrastbar |
 | `Magnet_Sicherungen_1_Cowl` | 1 je Cowl | acht Stopfen, sichern die Magnete |
 | `Magnet_Teststueck` | 1 | nur zum Testen, wie fest die Magnete klemmen |
 
@@ -94,14 +93,45 @@ Modell: Strahlung vom Heizblock, warme Luft aus der Strömungsrechnung, beim Ble
 - **Verlängerte Luftkanäle verworfen:** zu heiß. Die kürzeren Varianten brachten mehr Luft rund um die Düse (6,8 statt 5,4 m/s), aber nur halb so viel vorne am Überhang (2,8 statt 6,0 m/s) und deutlich mehr Wind am Heizblock (5,4 statt 0,9 m/s).
 - Die Lippen der neuen Cowls sitzen deshalb so weit vom Heizblock weg wie heute, der Cowl wird rechnerisch gleich warm (139 statt 140 °C). Immer mit Silikonsocke drucken.
 
-## Frontlüfter von vorne
+## Geschlossene Front, Lüfter von hinten
 
-Der 3010-Lüfter wird von vorne in das Cowl geschoben, danach kommt `Luefter_Blende` davor. Sie schließt vorne bündig ab, hat ein rundes Loch und hält den Lüfter ohne Schrauben. Hinten bleibt das Cowl offen, Hotend und Mount werden wie bisher von hinten eingeschoben (im CAD für T0 und T1 geprüft).
+Die Front ist ein Stück mit rundem Loch. Es gibt keine Blende und keine Fugen, auch der Schlitz über dem Ringkanal ist zu.
 
-- Lüfterkabel zuerst durchfädeln, Lüfter einsetzen, Blende oben schräg einhängen und unten andrücken, bis die beiden Haken einrasten. Die Haken sitzen hinter der Blende und sind von vorne nicht zu sehen.
-- Ausbauen: Hotend und Mount nach hinten herausnehmen, von hinten beide Haken nach unten drücken und die Blende nach vorne schieben.
-- Die STL der Blende liegt mit der Vorderseite auf dem Druckbett, ohne Stützen.
-- Steifigkeit, gerechnet mit 10 N seitlich an den unteren Beinen: altes geschlossenes Cowl 1,6 mm, neues Cowl ohne Blende 2,6 mm, mit anliegender Blende 0,6 mm. Die Blende hat rundum 0,15 mm Spiel und steift erst aus, wenn sie anliegt.
+Einbau, bevor Hotend und Mount ins Cowl kommen:
+
+1. Kabel nach hinten legen, Lüfter von hinten gerade auf den beiden unteren Leisten nach vorne schieben, bis er seitlich hinter den zwei Nasen einrastet. Vier kleine Quetschrippen halten ihn gegen Klappern.
+2. Hotend mit Mount wie bisher von hinten einschieben. Der Mount steht dann hinter dem Lüfter, er kann nicht mehr heraus.
+
+Zum Ausbauen Hotend und Mount herausnehmen und den Lüfter nach hinten ziehen.
+
+- **Von oben** geht der Lüfter nicht hinein: Dort sitzen die Rohre der beiden Schrauben, die Cowl und Mounts halten.
+- Damit der 30 mm breite Lüfter durchpasst, sind die Seitenwände innen gerade statt eingezogen, die unteren Schienen entfallen und die oberen sind 1,3 statt 3,2 mm dick. Der Lüfter sitzt 0,3 mm tiefer als bisher.
+- Der neue Hotend-Mount passt nur zu diesem Cowl, nicht zum alten.
+- Kollisionen und Einschubweg sind im CAD für T0 und T1 geprüft. Das Lüfterkabel ist im Modell nicht enthalten.
+- Druck: Vorderseite auf dem Druckbett. Die Überhangfläche ist kleiner als beim heutigen Cowl.
+
+Vergleich (gerechnet, T1):
+
+| | heute | Version mit Blende | geschlossene Front |
+|---|---|---|---|
+| Teile je Cowl ohne Stopfen | 1 | 2 | 1 |
+| Gewicht, ABS voll gedruckt | 17,5 g | 18,7 g | 17,7 g |
+| Eigenfrequenz mit beiden 4010-Lüftern | 542 Hz | 603 Hz ohne Blende | 682 Hz |
+| Verschiebung bei 10 N seitlich, vorne unten | 0,053 mm | 0,035 mm ohne Blende | 0,031 mm |
+| Wärmeabgabe Hotend-Kühlkörper | 0,24 W/K | 0,29 W/K | 0,29 W/K |
+| Luft neben dem Heizblock (nur Frontlüfter) | 1,1 m/s | 1,1 m/s | 1,1 m/s |
+
+Die Eigenfrequenzen gelten für das Cowl allein, oben am Mount und hinten unten an der Backplate verschraubt, mit angenommenen 22 g je 4010-Lüfter. Sie liegen in allen Fällen weit über dem Bereich, den der Drucker anregt. Das Cowl ist also nicht die Ursache für Schwingungen, eher das Spiel an Pins und Hülsen.
+
+## Tiefster Punkt
+
+| | Höhe über der Düsenspitze |
+|---|---|
+| Eddy-Gehäuse (CAD, am Drucker gemessen ca. 1,5 mm) | 1,5 mm |
+| Backplate-Füße | 1,45 mm |
+| Cowl | 1,7 mm |
+
+Die Düsenspitze ist der tiefste Punkt. Das gilt mit der ersten Version der Backplate mit Eddy-Halter, wie sie am Drucker verbaut ist (Messung und Foto). **Die Backplate `eddy V2` nicht drucken:** Ihre beiden Eddy-Löcher sitzen 1,5 mm tiefer, damit läge das Eddy-Gehäuse auf Höhe der Düsenspitze. Sonst sind beide Versionen gleich. Die Druckkopf-Modelle hier enthalten die erste Version, die kompletten Drucker in `cad/original` noch die V2.
 
 ## Bauteilkühlung
 
@@ -124,9 +154,10 @@ Verglichen wird die Wärme, die die Luft dem Bauteil abnimmt, nicht nur die Luft
 
 - Nur mit den Leitstegen bleibt hinten direkt an der Düse ein Loch. Mit dem Ringkanal ist jede dieser Stellen besser als heute.
 - Ein kürzerer Ringkanal (Fangkante y = -43,4 statt -39,2) kühlt vorne stärker (16,2), hinten direkt an der Düse aber etwas schlechter als heute (10,2). Verworfen.
-- Der Überhang zur Seite ist mit Ringkanal nicht gerechnet.
+- Überhang zur Seite (heute / neu, eigenes Rechennetz, nicht mit der Tabelle vergleichbar): Kante 14,5 / 15,5, direkt an der Düse 15,6 / 14,6, Oberfläche bis 5 mm um die Düse 10,0 / 13,6 kW/m². Die Seite war schon heute gut gekühlt und bleibt es.
 - Die absoluten Werte hängen stark vom Rechennetz ab (grobes Netz rund ein Drittel niedriger). Aussagekräftig ist nur der Vergleich.
 - Der Ringkanal wird im selben Hitzemodell höchstens 103 °C warm, das heutige Cowl 163 °C (das Modell rechnet zu heiß). Abstand zum Hotend 4,6 mm. Mit Silikonsocke drucken und danach PID bei laufendem Bauteillüfter neu einmessen.
+- In der Tabelle war die Front noch offen. Mit geschlossener Front: vorne 12,8 und direkt an der Düse 10,1, hinten 15,4 und 14,8. Drei weitere Kanalformen (Schlitz näher an der Düse, schräg nach unten gerichtet, kürzerer Kanal) waren insgesamt nicht besser.
 - Größere Öffnungen und eine andere Düsenhöhe brachten nichts und wurden verworfen.
 
 Gedruckt und gemessen ist nichts davon.
