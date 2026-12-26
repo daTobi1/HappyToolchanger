@@ -1,6 +1,6 @@
-# Optimierte Druckkopf-Teile
+# Optimierung v1: Druckkopf-Teile
 
-Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobieren. Die Drucker in `cad/original` zeigen weiter den heutigen Stand.
+Stand vom 26. Dezember 2026. Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobieren. Die Drucker in `cad/original` zeigen weiter den heutigen Stand.
 
 ![Druckkopf](Bild_Druckkopf.png)
 

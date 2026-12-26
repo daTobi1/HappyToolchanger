@@ -48,8 +48,8 @@ docs/backups/
 /cad/*
 !/cad/neu/
 !/cad/original/
-!/cad/optimiert/
+!/cad/optimierung-v*/
 /cad/original/*.step
 /cad/original/*.sc
 /cad/neu/Voron*_StealthChanger.*
-/cad/optimiert/Druckkopf*
+/cad/optimierung-v*/Druckkopf*
