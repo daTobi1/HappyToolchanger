@@ -66,3 +66,15 @@ Die Schrauben am Druckkopf bleiben die heutigen.
 ## Stand der Dock-Dateien
 
 Seit dem 26.12. abends: Langlöcher, alte Schraubenbohrungen und offene Kanäle im Dock geschlossen, kein Überhang über 45 Grad mehr, Passzapfen steiler. Dock und Haltewinkel nur zusammen aus diesem Stand drucken. Einzelheiten in `../dock-optimierung-v1/LIESMICH.md`.
+
+## Ganzer Drucker mit den optimierten Teilen (SolidCraft)
+
+Nur auf dem PC, wegen der Größe nicht im Repo: `cad\optimiert\Voron350_Optimiert.sc` und `Voron250_Optimiert.sc`, dazu je eine STEP-Datei.
+
+- Grundlage ist der Zusammenbau „wie heute“ aus `cad\original`. Getauscht sind nur die Cowls an allen Werkzeugen und die Docks. Neu dazu kommen Haltewinkel und Dock-Magnete.
+- Die getauschten Teile sind orange und tragen „optimiert“ im Namen: Baugruppen `Dock T0 optimiert` usw., Teile `Cowl T0 optimiert (v2, geschlossene Front)`, `Dock einteilig optimiert`, `Haltewinkel optimiert`.
+- 350er: Dock mit fest angedruckter hinterer Platte. 250er: Dock ohne hintere Platte (Annahme, weil die Platte in Fusion „350er Spacer“ heißt).
+- Nicht enthalten: Magnet-Stopfen, die Schrauben des Haltewinkels und der Halter der Düsenauflage.
+- Geprüft im ganzen Drucker: Dock und Haltewinkel überschneiden sich mit keinem anderen Teil. Die Cowls zeigen nur die gleichen kleinen Berührungen mit Lüfter (Rastnasen, 3,1 mm³), Orbiter-Gehäuse und Mount wie das heutige Cowl.
+- SolidCraft zeigt am Dock mit hinterer Platte zwei Flächen nicht an (Darstellung, der Körper ist gültig).
+- Skript: `quellen/asm3.py`.
