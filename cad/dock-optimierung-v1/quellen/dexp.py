@@ -18,6 +18,7 @@ BETT=((1,0,0),90)   # Vorderseite auf das Druckbett
 S={k:L('st_'+k) for k in('rund','oben','unten','lang')}; LIEG=((1,0,0),90)
 for v,T in(('A',[('Dock_Unterteil',L('uA')),('Dock_Rahmen',L('rahmen'))]),('C',[('Dock_einteilig',L('eins'))])):
     d='dock/variante-%s/'%v; os.makedirs(d,exist_ok=True)
+    T=T+[('Haltewinkel',L('winkel'))]
     for n,s in T:
         cq.exporters.export(cq.Workplane(obj=s),d+n+'.step'); platte([(s,BETT)],d+n+'.stl'); print(v,n,round(s.Volume()*1.05e-3,1),'g')
     P=[(S['rund'],None)]*4+[(S['oben'],None)]*2+([(S['unten'],None)]*2 if v!='C' else [(S['lang'],LIEG)]*2); platte(P,d+'Magnet_Stopfen_1_Dock.stl')

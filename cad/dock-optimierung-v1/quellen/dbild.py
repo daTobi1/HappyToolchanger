@@ -8,6 +8,7 @@ mz=lambda x,y,d=0:cq.Solid.makeCylinder(3,3,V(x,y,-37.05-d),V(0,0,1)); my=lambda
 S={k:L('dn_st_'+k) for k in('rund','oben','unten','lang')}
 def teile(v,ex=0):
     T=[(L('dn_u'+v),TE),(L('dn_rahmen').translate(V(0,0,ex*.9)),OR)] if v in 'AB' else [(L('dn_eins'),TE)]
+    T+=[(L('dn_winkel').translate(V(0,ex*1.2,-ex*1.2)),(.95,.75,.2))]
     for x,y in MB: T+=[(mz(x,y,ex),RO),(S['rund'].translate(V(x,y,-45.8-ex*1.9)),GN)]
     for x,z in((-18.48,26.93),(18.52,26.93)): T+=[(my(x,z).translate(V(0,0,ex*(.9 if v in 'AB' else 0)+ex*.55)),RO),(S['oben'].translate(V(x,-60.67,30.0+ex*(.9 if v in 'AB' else 0)+ex*.95)),GN)]
     for x,z in((-19.7,-27.05),(19.69,-27.05)):
@@ -23,10 +24,10 @@ def bild(aus,F,cols,size):
         x=vtk.vtkTextActor(); x.SetInput(t); p=x.GetTextProperty(); p.SetColor(.1,.1,.1); p.SetFontSize(30); p.SetFontFamily(4); p.SetFontFile(fm.findfont('DejaVu Sans')); x.SetPosition(20,16); r.AddActor(x)
         k=r.GetActiveCamera(); k.ParallelProjectionOn(); k.SetFocalPoint(0,0,0); k.SetPosition(*pos); k.SetViewUp(*up); r.ResetCamera(); k.Zoom(1.15); r.ResetCameraClippingRange(); w.AddRenderer(r)
     w.Render(); G=vtk.vtkWindowToImageFilter(); G.SetInput(w); G.ReadFrontBufferOff(); p=vtk.vtkPNGWriter(); p.SetFileName(aus); p.SetInputConnection(G.GetOutputPort()); p.Write()
-Z=(0,0,1); N={'A':'Variante A: Passkeil in der Profilnut','B':'Variante B: Passkeil und Winkelanschlag vorn','C':'Variante C: Rahmen und Dock aus einem Stück'}
+Z=(0,0,1); N={'A':'Variante A: Unterteil und Rahmen getrennt, Haltewinkel (gelb) hinten am Profil','B':'Variante B: Passkeil und Winkelanschlag vorn','C':'Variante C: Dock aus einem Stück, Haltewinkel (gelb) hinten am Profil'}
 if __name__=='__main__':
     for v in sys.argv[1:]:
         cut=bx(-60,0.02,-90,0,-70,50)
-        bild('Dock_%s.png'%v,[(teile(v)+[(pr,AL)],(.6,-1,.55),N[v],Z),(teile(v),(.5,-.7,-1),'von unten: Passkeil, Stopfen in den Magnetbohrungen',Z),
+        bild('Dock_%s.png'%v,[(teile(v)+[(pr,AL)],(.6,-1,.55),N[v],Z),(teile(v),(.5,-.7,-1),'von unten: Führungskeil, Haltewinkel, Stopfen in den Magnetbohrungen',Z),
           (teile(v,10)+[(L('kl_1'),BL)],(-.75,.8,.45),'Magnete (rot) und Stopfen (grün) werden nachträglich eingeschoben',Z),
           ([(s.intersect(cut),c) for s,c in teile(v)+[(pr,AL)]],(1,0,0),'Schnitt von der Seite: Sitz auf dem Profil',Z)],2,(2600,2200))

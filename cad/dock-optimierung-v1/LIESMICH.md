@@ -15,33 +15,34 @@ Das Dock-Profil sitzt bündig in der vorderen Rahmenebene. Daraus folgt:
   Die frühere Variante B (Leiste vorn am Profil) ist deshalb gestrichen.
 - **Oben:** Genau über den Schrauben läuft das obere Rahmenprofil. Zwischen Dock-Rahmen und Profil sind
   nur 33 mm (350er) und 24 mm (250er) frei. Ein Schlüssel kommt senkrecht nicht in die 55 mm tiefe Bohrung.
-- **Schräg von hinten oben:** frei, wenn das Werkzeug dieses Docks nicht eingehängt ist und die Gantry
-  nach unten gefahren ist.
+- **Von innen, unter dem Dock:** frei. Hinter dem Profil und unter dem Dock sitzt im Drucker nichts, und die
+  Gantry hat vorn nur in den beiden Ecken Teile (Umlenkrollen und Riemen), nicht zwischen den Docks.
 
-## Schrauben anziehen: Fenster im Rahmen
+## Befestigung: Haltewinkel an der Profilrückseite
 
-Beide Varianten haben deshalb hinten in jedem Rahmenschenkel ein **Fenster** (8 mm breit, 32 mm hoch) direkt
-über dem Schraubenkopf. Ein **Kugelkopf-Inbusschlüssel 3 mm** kommt damit 15 bis 25° schräg von hinten oben
-an die M4-Schraube und läuft am oberen Rahmenprofil vorbei (siehe `Dock_Zugang.png`). Die Schrauben und
-Nutensteine bleiben, wo sie heute sind. Ein Schlüsselschaft bis 6 mm Dicke passt bei 15 bis 20° durch.
-Nebenbei entfällt im Rahmen ein Stück der längsten Brücke beim Druck.
+Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruckter **Haltewinkel** (9 g):
+
+- Auf der Werkbank wird er mit vier Senkschrauben M3x10 von unten an das Dock geschraubt. Die Schrauben
+  schneiden sich ihr Gewinde selbst in die vorgedruckten 2,8-mm-Löcher.
+- Im Drucker liegt die Leiste des Winkels an der Rückseite des Profils. Zwei M4-Schrauben gehen waagerecht
+  in Nutensteine in der **hinteren** Profilnut. Den Schraubendreher setzt du gerade von innen an, unter dem
+  Dock hindurch (siehe `Dock_Zugang.png`).
+- Die Leiste an der Profilrückseite und die Auflage auf dem Profil richten das Dock aus: parallel zum Profil,
+  rechtwinklig und alle Docks in einer Flucht. Der Keil in der oberen Nut hat jetzt etwas Luft und dient
+  nur noch als Führung beim Aufsetzen.
+- Bei Variante A wird der Rahmen auf der Werkbank mit zwei M4x25 und zwei M4-Muttern auf das Unterteil
+  geschraubt. Die Muttern sitzen in Sechskanttaschen an der Unterseite.
 
 ## Die zwei Varianten
 
 | | A: zweiteilig | C: einteilig |
 |---|---|---|
-| Teile je Dock | Unterteil + Rahmen | ein Teil |
-| Gewicht (gerechnet) | 37,8 g + 20,2 g | 57,9 g |
-| Ausrichtung am Profil | Passkeil in der oberen Nut | Passkeil in der oberen Nut |
-| Rahmen rechtwinklig zum Unterteil | über die zwei Schrauben, wie heute | fest eingedruckt |
+| Teile je Dock | Unterteil + Rahmen + Haltewinkel | Dock + Haltewinkel |
+| Gewicht (gerechnet) | 37,2 g + 21,8 g + 9,0 g | 59,0 g + 9,0 g |
+| Ausrichtung am Profil | Haltewinkel an der Profilrückseite | Haltewinkel an der Profilrückseite |
+| Rahmen rechtwinklig zum Unterteil | über zwei Schrauben, auf der Werkbank | fest eingedruckt |
 | Platzbedarf im Drucker | wie heute | wie heute |
 | Ordner | `variante-A` | `variante-C` |
-
-**Passkeil (beide Varianten):** Unten am Dock sitzt ein 60 mm langer und 1,4 mm hoher Keil, der in die obere
-Profilnut greift. Die hintere Flanke ist gerade und liegt an der Nutkante an. Vorn hat der Keil eine
-45°-Schräge und vier kleine Quetschrippen, die das Dock beim Aufsetzen nach hinten an die Nutkante drücken.
-Damit steht jedes Dock von selbst parallel zum Profil und alle Docks liegen in einer Flucht. Seitlich bleibt
-das Dock verschiebbar, den Abstand geben wie heute die Nase und Tasche zum Nachbardock vor (68 mm).
 
 **Einteilig (nur C):** Rahmen und Unterteil sind ein Stück. Der Rahmen kann nicht mehr schief oder verdreht
 angeschraubt werden, es gibt eine Fuge weniger und ein Teil weniger. Nachteil: beim Wechsel muss immer das
@@ -66,10 +67,11 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
 ## Montage
 
 1. Magnete und Stopfen einsetzen.
-2. Zwei M4-Nutensteine in die obere Profilnut legen.
-3. Dock von oben aufsetzen und andrücken, bis der Passkeil in der Nut sitzt. Es richtet sich dabei selbst aus.
-4. Seitlich an das Nachbardock schieben. Gantry nach unten fahren, Werkzeug dieses Docks draußen lassen und die
-   zwei M4-Schrauben mit dem Kugelkopfschlüssel schräg von hinten durch das Fenster anziehen.
+2. Auf der Werkbank: bei A den Rahmen mit 2x M4x25 und Muttern auf das Unterteil schrauben. Dann den
+   Haltewinkel mit 4x M3x10 Senkkopf von unten anschrauben.
+3. Zwei M4-Nutensteine in die hintere Profilnut legen.
+4. Gantry nach unten fahren. Dock von oben aufsetzen, die Leiste des Winkels gleitet hinter das Profil.
+5. Seitlich an das Nachbardock schieben, nach unten drücken und die zwei M4x8 gerade von innen anziehen.
 
 ## Druck
 
@@ -77,31 +79,31 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
 - Die längsten Brücken sind dieselben wie beim heutigen Dock (Schraubenbohrung im Rahmen 7,9 mm,
   Unterteil 5 mm). Die neuen Magnetschlitze überbrücken höchstens 3,3 mm.
 - Stopfen stehend drucken, der lange Stopfen von C liegt.
+- Haltewinkel mit der Anlagefläche zum Profil auf dem Bett, so liegt die STL schon. Ohne Stützen.
 
 ## Was geprüft wurde
 
 - Alle Teile sind ein geschlossener Körper, die STL-Netze sind fehlerfrei.
 - Keine Berührung mit Cowl v2, Backplate, Hotend und Eddy im angedockten Zustand.
 - Alle Magnete liegen frei in ihren Taschen. Die Stopfen überschneiden das Teil nur mit den Quetschrippen.
-- Das Dock lässt sich gerade von oben auf das Profil setzen. Die einzige Überschneidung mit dem Profil
-  sind die Quetschrippen (0,25 mm³).
+- Das Dock mit Haltewinkel lässt sich gerade von oben auf das Profil setzen, ohne Überschneidung.
+- Der Haltewinkel berührt weder Cowl, Backplate, Hotend noch Eddy. Die M3-Löcher liegen voll im Material.
 - Druckbarkeit Schicht für Schicht in der genannten Lage.
-- Schlüsselweg am ganzen Drucker: bei 10 bis 25° trifft die Linie vom Schraubenkopf nur das eigene eingehängte
-  Werkzeug und die Riemen der hochgefahrenen Gantry, sonst nichts. Senkrecht trifft sie das obere Rahmenprofil.
+- Am ganzen Drucker (350er und 250er, alle Docks): Im Raum des Haltewinkels und im Weg des Schraubendrehers
+  liegt kein festes Teil. Von der Gantry laufen dort nur die Riemen in den Ecken vorbei, außerhalb der Docks.
 
 ## Annahmen, die du vor dem Druck kurz prüfen solltest
 
-- Die Profilnut ist oben **6,0 bis 6,3 mm** breit (normales 2020-Profil Nut 6). Bei einem anderen Profil
-  passt der Keil nicht. Am besten zuerst nur ein Unterteil drucken und aufsetzen.
-- Zum Anziehen braucht es einen Inbusschlüssel 3 mm **mit Kugelkopf**, ein gerader greift schräg nicht.
+- Die hintere Profilnut muss frei sein und Nutensteine M4 aufnehmen (normales 2020-Profil Nut 6).
+- Unter dem Dock braucht der Winkel 17 mm Höhe direkt hinter dem Profil. In meinem Modell ist das frei.
+  Schau bitte am echten Drucker, ob dort Kabel oder LED-Leisten liegen.
 - Die Lage des Rahmens zum Unterteil habe ich aus deinen Fusion-Teilen übernommen und selbst zusammengesetzt.
-- Die Klemmung der Quetschrippen ist für PETG/ABS mit 0,4-mm-Düse ausgelegt. Wenn der Keil zu stramm sitzt,
-  die Rippen mit einem Messer leicht abziehen.
+- Die M3-Schrauben sitzen direkt im Kunststoff. Nicht überdrehen, handfest reicht.
 
 ## Empfehlung
 
 **Variante C**, wenn du die Docks ohnehin neu druckst: am wenigsten Teile, der Rahmen steht garantiert
-rechtwinklig und es gibt nichts mehr auszurichten. **Variante A**, wenn Rahmen und Unterteil getrennt
+rechtwinklig. **Variante A**, wenn Rahmen und Unterteil getrennt
 bleiben sollen, zum Beispiel in zwei Farben.
 
 ## Dateien
