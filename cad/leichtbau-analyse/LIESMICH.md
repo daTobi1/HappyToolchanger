@@ -58,3 +58,43 @@ Der Halter (Platte hinter dem Extruder-Motor, trägt Platine, Käfig und die obe
 Gerechnet mit den beiden Abstandshaltern, vorne eingespannt. Der leichte Halter spart 1,0 g und ist je nach Richtung 2 bis 12 % weicher.
 
 Verworfene Varianten: Sehne ganz weg und Bogen 2 mm schmaler spart 2,1 g, die Platinenaugen werden seitlich aber 66 % weicher. Versteifungsrippen nach hinten wurden nicht eingebaut, weil die Platine und ihre Bauteile nicht im Modell sind und der Platz dort unbekannt ist.
+
+## Druckeinstellungen durchgerechnet
+
+Verbund aus Backplate, Hotend-Mount mit Orbiter-Platte, Spacer und Cowl. Wände voll gerechnet (0,45 mm je Wand), Kern mit Füllgrad. Annahme für die Kernsteifigkeit: E mal Füllgrad im Quadrat (Gyroid, nicht gemessen). Deckel und Böden sind wie Wände behandelt. Verschiebung der Düsenspitze bei 10 N, kleiner ist steifer.
+
+### Alle Teile gleich
+
+| Wände | Füllung | Gewicht | Düse x | Düse y | Düse z | Eigenfrequenz 2 / 3 |
+|---|---|---|---|---|---|---|
+| 4 | 40 % (heute) | 59,0 g | 0,067 | 0,080 | 0,019 | 178 / 218 Hz |
+| 4 | 25 % | 56,1 g | 0,073 | 0,087 | 0,020 | 174 / 210 Hz |
+| 4 | 15 % | 54,0 g | 0,078 | 0,094 | 0,021 | 170 / 205 Hz |
+| 3 | 40 % | 55,1 g | 0,075 | 0,089 | 0,021 | 170 / 208 Hz |
+| 3 | 25 % | 51,0 g | 0,085 | 0,100 | 0,023 | 163 / 199 Hz |
+| 3 | 15 % | 48,4 g | 0,094 | 0,111 | 0,024 | 158 / 192 Hz |
+| 2 | 40 % | 46,3 g | 0,108 | 0,125 | 0,030 | 143 / 177 Hz |
+| 2 | 25 % | 40,1 g | 0,139 | 0,159 | 0,038 | 132 / 160 Hz |
+| 2 | 15 % | 35,9 g | 0,172 | 0,196 | 0,045 | 131 / 149 Hz |
+| voll | 100 % | 71,4 g | 0,052 | 0,064 | 0,016 | 193 / 241 Hz |
+
+Die erste Eigenfrequenz liegt immer bei etwa 130 Hz und hängt kaum von den Einstellungen ab.
+
+### Je Teil getrennt
+
+| Backplate | Mount | Spacer | Cowl | Gewicht | Düse x / y / z |
+|---|---|---|---|---|---|
+| 4 W, 40 % | 2 W, 15 % | 4 W, 40 % | 4 W, 40 % | 50,6 g | 0,103 / 0,120 / 0,021 |
+| voll | 2 W, 15 % | 4 W, 40 % | 4 W, 40 % | 55,6 g | 0,094 / 0,113 / 0,019 |
+| 6 W, 40 % | 2 W, 15 %, mit Taschen | 4 W, 40 % | 4 W, 40 % | 54,4 g | 0,087 / 0,106 / 0,019 |
+| 6 W, 40 % | 2 W, 15 % | 2 W, 40 % | 2 W, 40 % | 49,8 g | 0,102 / 0,120 / 0,020 |
+| 6 W, 60 % | 3 W, 25 % | 4 W, 40 % | 3 W, 40 % | 58,7 g | 0,067 / 0,082 / 0,017 |
+
+### Ergebnis
+
+- Gewicht und Steifigkeit hängen fast direkt zusammen. Jede Einstellung, die Gewicht spart, macht die Düse weicher: 3 g weniger kosten etwa 9 %, 8 g weniger etwa 27 %.
+- Der Mount ist für die Düse wichtiger als die Energieverteilung oben vermuten ließ: Mount mit 2 Wänden und 15 % macht die Düse über 50 % weicher, auch wenn die Backplate voll gedruckt wird.
+- Material umverteilen (Backplate fester, Mount und Cowl leichter) kommt bei gleicher Steifigkeit auf 58,7 g statt 59,0 g, also praktisch kein Gewinn.
+- Taschen im Mount bringen auch mit dünnen Wänden nichts: das Teil wird durch die zusätzlichen Wände schwerer (10,4 g statt 9,4 g).
+- Die heutige Einstellung (4 Wände, 40 %) ist damit schon ein guter Punkt. Gewicht sparen ohne Steifigkeitsverlust geht über Einstellungen und Taschen nicht.
+- Einziger rechnerischer Hebel bei gleicher Form wäre ein steiferes Material (zum Beispiel faserverstärktes ABS oder ASA). Mit 1,5-fachem E-Modul wären 3 Wände und 25 % (etwa 51 g) steifer als heute. Das ist nur überschlagen, Dichte, Schichthaftung und Temperaturfestigkeit sind nicht geprüft.
