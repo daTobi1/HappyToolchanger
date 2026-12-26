@@ -1,7 +1,7 @@
 from stl import *
 import cadquery as cq,os,sys
 L=lambda n:cq.Shape.importBrep(n); V=cq.Vector; os.makedirs('opt2',exist_ok=True)
-P=[('Cowl_v2_T%d'%t,L('ka_%d.brep'%t)) for t in range(6)]
+P=[('Cowl_v2_T%d'%t,L('kl_%d.brep'%t)) for t in range(6)]
 W_=sys.argv[1:]  # Teile, sonst alles
 for n,s in P: # STL: Vorderseite auf dem Druckbett, Hotend-Mount mit der Oberseite (Tasche ohne Stuetzen)
     if W_ and not any(w in n for w in W_): continue
@@ -12,7 +12,7 @@ W=(.92,.9,.84);T=(.1,.55,.56);B=(.12,.12,.13);G=(.2,.5,.35);AU=(.86,.6,.2);M=(.6
 for t,v in((0,'B'),(1,'A')):
     if W_ and 'Druckkopf_T%d'%t not in W_: continue
     a=cq.Assembly(name='Druckkopf_v2_T%d'%t)
-    for n,f,c in(('Hotend-Mount heute','mheute'+v,OR),('Orbiter-Mount heute','oheute'+v,OR),('Distanzplatte 5 mm','n_dist',OR),('Cowl v2','ka_%d'%t,B),('Backplate eddy','backeddy',T),('Eddysensor','eddy2',(.25,.3,.6)),('Hotend X1C','n_hot'+v,AU),('Luefter 3010','g_luefter'+v,B),('Orbiter Gehaeuse','n_tl%s_0'%v,B),('Orbiter Innenteile','n_tl%s_1'%v,M),('SHT36 Halter','n_tl%s_2'%v,W),('SHT36 Kaefig','n_tl%s_3'%v,W),('Abstandshalter SHT36','n_tl%s_4'%v,W),('Schrauben','t_hw',M)): a.add(cq.Workplane(obj=L(f+'.brep')),name=n,color=cq.Color(*c))
+    for n,f,c in(('Hotend-Mount heute','mheute'+v,OR),('Orbiter-Mount heute','oheute'+v,OR),('Distanzplatte 5 mm','n_dist',OR),('Cowl v2','kl_%d'%t,B),('Backplate eddy','backeddy',T),('Eddysensor','eddy2',(.25,.3,.6)),('Hotend X1C','n_hot'+v,AU),('Luefter 3010','g_luefter'+v,B),('Orbiter Gehaeuse','n_tl%s_0'%v,B),('Orbiter Innenteile','n_tl%s_1'%v,M),('SHT36 Halter','n_tl%s_2'%v,W),('SHT36 Kaefig','n_tl%s_3'%v,W),('Abstandshalter SHT36','n_tl%s_4'%v,W),('Schrauben','t_hw',M)): a.add(cq.Workplane(obj=L(f+'.brep')),name=n,color=cq.Color(*c))
     from sicher import lage,magnete
     from fest import sp
     for sd,sn in((-1,'links'),(1,'rechts')):

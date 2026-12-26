@@ -12,12 +12,24 @@ Geschlossene Front, Frontlüfter von hinten und Ringkanal um die Düse wie bei `
 | `Magnet_Sicherungen_1_Cowl` | je Cowl 1 (acht Stopfen, wie bei v1) |
 | `Magnet_Teststueck` | 1, zum Testen der Klemmweite |
 
-Die Cowls liegen mit der Vorderseite auf dem Druckbett. Material ABS oder ASA. `Druckkopf_v2_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf. Magnete und Stopfen: siehe `../optimierung-v1/LIESMICH.md`.
+Material ABS oder ASA. `Druckkopf_v2_T0/T1` (STEP und SolidCraft, nur auf dem PC) zeigen den ganzen Kopf. Magnete und Stopfen: siehe `../optimierung-v1/LIESMICH.md`.
 
 ## Unterschied zum Cowl v1
 
 - Mit den heutigen Mounts sitzt die Düse weiter hinten als bei v1: T0 0,6 mm, T1 bis T5 1,1 mm. Der Ringkanal ist um genau dieses Maß nach hinten gerückt, der Abstand zum Heizblock bleibt 4,6 mm.
 - **Cowls von v1 und v2 nicht mischen:** v1 gehört zu den neuen Mounts, v2 zu den heutigen.
+
+- **Leitbleche im vorderen Ringkanal:** Vier kleine Bleche drehen die Luft zum Schlitz hin und stützen beim Druck die Rückwand des Kanals und die Schlitzkante. Die Kühlung ändert sich dadurch kaum.
+- **Leitstege in den Seitenkanälen:** Ihre freien Enden sitzen jetzt auf einem 0,8 mm dünnen Pfosten. Ohne ihn (Cowl v1) fangen sie 5,6 mm lang nur einseitig gehalten in der Luft an.
+
+## Drucken ohne Stützen
+
+Die STL liegt richtig: Vorderseite auf dem Bett. Stützstruktur im Slicer ausschalten, sie ließe sich aus den Kanälen kaum entfernen.
+
+- Geprüft wurde jede 0,2-mm-Schicht: Alles liegt auf oder ist eine kurze Brücke. Die längste ist 5,4 mm (Magnettasche vorne unten), das heutige Cowl hat gleich lange.
+- Steilste Schräge: rund 55 Grad gegen die Senkrechte, an den seitlichen Leitstegen, wie heute.
+- Ein 1,1 mm breiter Rand über dem Schlitz des Ringkanals hängt frei zwischen den Leitblechen. Er darf leicht durchhängen.
+- Für Brücken und Überhänge etwas Bauteillüfter geben.
 
 ## Einbau
 
@@ -32,18 +44,19 @@ Die Cowls liegen mit der Vorderseite auf dem Druckbett. Material ABS oder ASA. `
 
 | | heute | v1 (neue Mounts) | v2 (heutige Mounts) |
 |---|---|---|---|
-| Gewicht Cowl, ABS voll | 17,5 g | 17,7 g | 17,7 g |
+| Gewicht Cowl, ABS voll | 17,5 g | 17,7 g | 17,8 g |
 | Eigenfrequenz mit beiden 4010-Lüftern | 542 Hz | 682 Hz | 692 Hz |
 | Verschiebung bei 10 N seitlich, vorne unten | 0,053 mm | 0,031 mm | 0,029 mm |
 | Wärmeabgabe Hotend-Kühlkörper | 0,32 W/K | 0,29 W/K | 0,32 W/K |
 | Luft neben dem Heizblock (nur Frontlüfter) | 1,4 m/s | 1,1 m/s | 1,4 m/s |
-| Überhang vorne, bis 8 mm neben der Düse (kW/m²) | 13,0 | 12,8 | 14,5 |
-| Überhang vorne, direkt an der Düse | 11,0 | 10,1 | 14,6 |
-| Überhang hinten, bis 8 mm neben der Düse | 7,6 | 15,4 | 15,6 |
-| Überhang hinten, direkt an der Düse | 8,0 | 14,8 | 13,8 |
-| Oberfläche bis 5 mm um die Düse, Überhang vorne / hinten | 12,8 / 13,7 | 15,4 / 13,3 | 15,8 / 12,8 |
+| Überhang vorne, bis 8 mm neben der Düse (kW/m²) | 13,0 | 12,8 | 15,1 |
+| Überhang vorne, direkt an der Düse | 11,0 | 10,1 | 13,8 |
+| Überhang hinten, bis 8 mm neben der Düse | 7,6 | 15,4 | 14,9 |
+| Überhang hinten, direkt an der Düse | 8,0 | 14,8 | 12,5 |
+| Oberfläche bis 5 mm um die Düse, Überhang vorne / hinten | 12,8 / 13,7 | 15,4 / 13,3 | 15,8 / 13,6 |
 
 - Spalte „heute“: heutiges Cowl, heutige Mounts, Hotend in der heutigen Lage.
+- Eigenfrequenz, Verschiebung und Hotend-Kühlung sind ohne die Leitbleche gerechnet.
 - Der Überhang zur Seite ist nur für v1 gerechnet, T0 bei der Kühlung gar nicht.
 - Die Düse bleibt der tiefste Punkt: Backplate-Füße 1,45 mm, Eddy 1,5 mm und Cowl 1,7 mm darüber.
 - Abstand Heizblock zu Eddy bleibt wie heute (T0 2,9 mm, T1 bis T5 2,4 mm). Bei v1 sind es 3,5 mm.
