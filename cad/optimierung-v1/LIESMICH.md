@@ -2,6 +2,8 @@
 
 Stand vom 26. Dezember 2026. Noch nicht gedruckt und nicht am Drucker getestet. Erst an einem Kopf ausprobieren. Die Drucker in `cad/original` zeigen weiter den heutigen Stand.
 
+> **Berichtigung vom 26. Dezember 2026:** In den Kühltabellen unten steht „heute“ für das heutige Cowl mit dem Hotend in der Lage der *neuen* Mounts. Nachgerechnet mit den heutigen Mounts in ihrer heutigen Lage sind die Vergleichswerte andere: Hotend-Kühlkörper heute 0,32 statt 0,24 W/K, Überhang vorne 13,0 und direkt an der Düse 11,0, hinten 7,6 und 8,0 kW/m². v1 kühlt also hinten deutlich besser, vorne etwa wie heute, und das Hotend rund 9 % schwächer. Vergleich mit v2: `../optimierung-v2/LIESMICH.md`.
+
 ![Druckkopf](Bild_Druckkopf.png)
 
 ![Mounts](Bild_Mounts.png)
