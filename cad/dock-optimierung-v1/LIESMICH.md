@@ -173,7 +173,7 @@ Am einteiligen Dock (Variante C), Drucklage Vorderseite auf dem Bett:
 - **Hintere Platte:** Die zwei Langlöcher und die Einschmelzlöcher dahinter im Dock sind geschlossen (auch bei Variante A mit Platte). Die Platte ist fest angedruckt, dort wird nichts mehr geschraubt. Die Magnetbohrung daneben ist dadurch rundum geschlossen.
 - **Front:** Die alten senkrechten Schraubenbohrungen (4,2 mm) durch Rahmen und Unterteil sind geschlossen, ebenso die Mutter-Taschen unten, die nur Variante A braucht.
 - **Rahmenschenkel:** Die offenen Kanäle in den Schenkeln (früher Platz für Schraube und Schraubendreher) sind gefüllt. Ihre Decke hing in Drucklage 7,7 mm weit frei, das war ohne Stütze nicht druckbar. In einer früheren Fassung dieser Beschreibung stand das fälschlich als kurze Brücke.
-- **Zwei alte 2,6-mm-Löcher** unten bei x ±7,6 sind geschlossen, der Haltewinkel deckt sie ohnehin ab.
+- **Die zwei 2,6-mm-Löcher** bei x ±7,6 bleiben offen. Sie gehören zum Halter für die Düsenauflage. (Sie waren am Abend kurz geschlossen, das war ein Fehler.) Der Haltewinkel hat darunter je einen 3 mm tiefen Freistich, falls die Schraubenspitzen unten durchstehen. Annahme: Der Halter wird von oben geschraubt.
 - **Passtaschen und Zapfen** (Dock und Haltewinkel) sind in Druckrichtung gestreckt: Dach und Unterseite 52 Grad steil statt genau 45. Dock und Winkel deshalb nur zusammen aus diesem Stand drucken.
 - **Hintere Platte, zwei frei hängende Kanten:** unter dem mittleren Steg und unter der hinteren Lippe sitzt je ein 45-Grad-Keil. Der Keil unter der Lippe hat 0,2 mm Luft zum Fuß der Backplate.
 
