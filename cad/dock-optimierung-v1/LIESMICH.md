@@ -165,3 +165,18 @@ bleiben sollen, zum Beispiel in zwei Farben.
 - `variante-X/*.stl`: Druckdateien in Drucklage, `*.step`: Einzelteile, `Dock_Variante_X_komplett.step`: Zusammenbau mit Magneten und Stopfen
 - `Dock_A.png`, `Dock_C.png`, `Dock_Zugang.png`, `Dock_Bettkante.png`, `Dock_Passzapfen.png`, `Dock_Ausrundung.png`, `Dock_hintere_Platte.png`, `Dock_Stellschrauben.png`: Bilder
 - `quellen/`: Skripte, mit denen die Teile erzeugt und geprüft wurden
+
+## Nachtrag 26.12. abends: überflüssige Löcher geschlossen, Überhänge höchstens 45 Grad
+
+Am einteiligen Dock (Variante C), Drucklage Vorderseite auf dem Bett:
+
+- **Hintere Platte:** Die zwei Langlöcher und die Einschmelzlöcher dahinter im Dock sind geschlossen (auch bei Variante A mit Platte). Die Platte ist fest angedruckt, dort wird nichts mehr geschraubt. Die Magnetbohrung daneben ist dadurch rundum geschlossen.
+- **Front:** Die alten senkrechten Schraubenbohrungen (4,2 mm) durch Rahmen und Unterteil sind geschlossen, ebenso die Mutter-Taschen unten, die nur Variante A braucht.
+- **Rahmenschenkel:** Die offenen Kanäle in den Schenkeln (früher Platz für Schraube und Schraubendreher) sind gefüllt. Ihre Decke hing in Drucklage 7,7 mm weit frei, das war ohne Stütze nicht druckbar. In einer früheren Fassung dieser Beschreibung stand das fälschlich als kurze Brücke.
+- **Zwei alte 2,6-mm-Löcher** unten bei x ±7,6 sind geschlossen, der Haltewinkel deckt sie ohnehin ab.
+- **Passtaschen und Zapfen** (Dock und Haltewinkel) sind in Druckrichtung gestreckt: Dach und Unterseite 52 Grad steil statt genau 45. Dock und Winkel deshalb nur zusammen aus diesem Stand drucken.
+- **Hintere Platte, zwei frei hängende Kanten:** unter dem mittleren Steg und unter der hinteren Lippe sitzt je ein 45-Grad-Keil. Der Keil unter der Lippe hat 0,2 mm Luft zum Fuß der Backplate.
+
+Was bleibt: runde Löcher quer zur Druckrichtung (Magnetbohrungen 6,2 mm, Schraubenlöcher), Brücken über die Magnetschlitze (6,2 mm) und eine Brücke von 9,4 mm im Unterteil, beidseitig aufliegend. Sonst hängt nirgends mehr als 1,7 mm frei.
+
+Geprüft nach der Änderung: Körper gültig, ein Stück. Keine Überschneidung mit allen sechs Cowls, Backplate, Hotend, Eddy, Lüfter, Mounts, Profil und Haltewinkel. Magnete und ihre Einschubwege frei. Gewicht voll gerechnet: einteilig 69 g, mit hinterer Platte 78 g.

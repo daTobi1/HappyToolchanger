@@ -62,3 +62,7 @@ Die Schrauben am Druckkopf bleiben die heutigen.
 - Die hintere Nut des Dock-Profils muss frei sein, und unter dem Dock hinter dem Profil müssen 17 mm frei sein.
 - Der Spalt vorn (1,0 mm) und die Höhe der hinteren Platte beruhen auf der Lage der Teile im Modell. Am ersten Dock nachmessen.
 - Das Lüfterkabel ist im Modell nicht enthalten.
+
+## Stand der Dock-Dateien
+
+Seit dem 26.12. abends: Langlöcher, alte Schraubenbohrungen und offene Kanäle im Dock geschlossen, kein Überhang über 45 Grad mehr, Passzapfen steiler. Dock und Haltewinkel nur zusammen aus diesem Stand drucken. Einzelheiten in `../dock-optimierung-v1/LIESMICH.md`.
