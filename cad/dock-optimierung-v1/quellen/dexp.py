@@ -16,7 +16,7 @@ def platte(P,datei):
     X=np.vstack(X); X[:,0]-=X[:,0].mean(); schreib(X,np.vstack(F),datei)
 BETT=((1,0,0),90)   # Vorderseite auf das Druckbett
 S={k:L('st_'+k) for k in('rund','oben','unten','lang')}; LIEG=((1,0,0),90)
-for v,T in(('A',[('Dock_Unterteil',L('uA')),('Dock_Rahmen',L('rahmen'))]),('B',[('Dock_Unterteil',L('uB')),('Dock_Rahmen',L('rahmen'))]),('C',[('Dock_einteilig',L('eins'))])):
+for v,T in(('A',[('Dock_Unterteil',L('uA')),('Dock_Rahmen',L('rahmen'))]),('C',[('Dock_einteilig',L('eins'))])):
     d='dock/variante-%s/'%v; os.makedirs(d,exist_ok=True)
     for n,s in T:
         cq.exporters.export(cq.Workplane(obj=s),d+n+'.step'); platte([(s,BETT)],d+n+'.stl'); print(v,n,round(s.Volume()*1.05e-3,1),'g')

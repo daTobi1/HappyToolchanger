@@ -16,15 +16,16 @@ def keil(hinten=-60.15):
     k=yz([(hinten,PT+.02),(hinten,PT-1.4),(-64.4,PT-1.4),(-65.8,PT+.02)],-30,30)
     for x in(-27,-13,11,25): k=k.fuse(yz([(-62,PT+.02),(-62,PT-1.4),(-65.15,PT-1.4),(-66.57,PT+.02)],x,x+2))   # Quetschrippen druecken das Dock an die hintere Nutflanke
     return k.clean()
-def unterteil(var):
+def unterteil(var,mk=True):
     b=L('dk_p')
     for x,y in MB: b=b.cut(cz(x,y,PT-.1,MBZ[1],6.16)).cut(cq.Solid.makeCone(3.5,3.0,.5,V(x,y,PT-.001),V(0,0,1)))   # Magnet von unten, Stopfen dahinter
     if var=='B':   # Winkelanschlag: Sockel und Leiste vor dem Profil
         f=b.intersect(bx(-34.0,34.0,-69.4,-69.3,-60,0)); q=cq.Compound.makeCompound([cq.Solid.extrudeLinear(u,V(0,-6.5,0)) for u in f.Faces() if abs(u.normalAt().y)>.99 and u.Center().y<-69.35])
         b=b.fuse(q.translate(V(0,.1,0)).intersect(bx(-40,40,-75.7,-69,-60,0))).fuse(bx(-34.0,34.0,-75.7,-73.2,PT-10,PT+.02)).fuse(bx(-34.0,34.0,-73.25,-69.6,PT,PT+2))
         b=b.cut(yz([(-73.2,PT-10.1),(-73.2,PT-9.3),(-74.0,PT-10.1)],-35,35))
-    b=b.fuse(keil(-60.45 if var=='B' else -60.15))
-    for x in(-19.5,19.5): b=b.cut(cz(x,PY,PT-3,PT+1,4.2))
+    if mk:
+        b=b.fuse(keil(-60.45 if var=='B' else -60.15))
+        for x in(-19.5,19.5): b=b.cut(cz(x,PY,PT-3,PT+1,4.2))
     return gross(b)
 def rahmen(seite=False):
     f=L('dkf_p')
@@ -32,13 +33,22 @@ def rahmen(seite=False):
     for x,z in MFU:
         if seite: f=f.cut(bx(min(x,x*1.4),max(x,x*1.4),MFY[0],MFY[1],z-3.05,z+3.05))   # einteilig: Schlitz von der Seite
         else: f=f.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],-37,z))                      # zweiteilig: Schlitz von unten, das Unterteil deckt ihn ab
+    for x in(-19.5,19.5): f=f.cut(bx(x-3.9,x+3.9,PY,-56.0,-19.5,13.0))   # Fenster nach hinten: Kugelkopfschluessel kommt schraeg (15 bis 25 Grad) am oberen Rahmenprofil vorbei an die Schraube
     return gross(f)
-def einteilig():
-    b=unterteil('A'); f=rahmen(); u=b.fuse(f).fuse(bx(-25.4,25.4,-70.03,-69.6,PT,-33.4))
+def einteilig(mk=True):
+    b=unterteil('A',mk); f=rahmen(); u=b.fuse(f).fuse(bx(-25.4,25.4,-70.03,-69.6,PT,-33.4))
     f0=b.intersect(bx(-34.0,34.0,-69.4,-69.3,-60,0)); q=cq.Compound.makeCompound([cq.Solid.extrudeLinear(w,V(0,-.75,0)) for w in f0.Faces() if abs(w.normalAt().y)>.99 and w.Center().y<-69.35]); u=u.fuse(q.intersect(bx(-40,40,-70.03,-69,-60,0)))
     u=u.fuse(bx(-25.4,-13.4,-69.9,-56.9,-36.6,-33.4).fuse(bx(13.4,25.4,-69.9,-56.9,-36.6,-33.4)))   # Fuge zwischen Rahmenfuss und Unterteil fuellen
     for x in(-19.5,19.5): u=u.cut(cz(x,PY,PT-3,-21.9,4.2))
     for x,z in MFU: u=u.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],PT-2,z)).cut(cy(x,z,MFY[0],MFY[1],6.1))   # einteilig: Schlitz von unten durch das Unterteil, das Profil deckt ihn ab
+    return gross(u)
+def vorn():   # D: einteilig, von vorn waagerecht in die vordere Profilnut geschraubt
+    u=einteilig(False); VF=-78.2
+    f0=u.intersect(bx(-40,40,-70.02,-69.95,-60,40)); q=cq.Compound.makeCompound([cq.Solid.extrudeLinear(w,V(0,VF+69.9,0)) for w in f0.Faces() if abs(w.normalAt().y)>.99 and w.Center().y<-69.98])
+    u=u.fuse(q.translate(V(0,.1,0)).intersect(bx(-40,40,VF,-69,-60,40))).fuse(bx(-25.4,25.4,VF,-69.9,PT,-33.4)).fuse(bx(-25.4,25.4,VF,-73.2,PT-17,PT+.02))
+    u=u.cut(yz([(-73.2,PT-17.1),(-73.2,PT-16.2),(-74.1,PT-17.1)],-26,26))
+    for x in(-16,16): u=u.cut(cy(x,PT-10,VF-1,-73,4.4)).cut(cy(x,PT-10,VF-.1,VF+2.4,8.6))
+    for x,z in MFU: u=u.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],PT-2,z))
     return gross(u)
 def rippen(k,P,n):   # kleine Quetschrippen
     for p in P: k=k.fuse(p)
@@ -49,7 +59,7 @@ def stopfen():
     def klotz(h): return bx(-2.95,2.95,0,3.2,0,h).fuse(bx(-3.12,-2.9,1.2,2.0,0,h-.6)).fuse(bx(2.9,3.12,1.2,2.0,0,h-.6)).clean()
     return {'rund':r.clean(),'oben':klotz(3.85),'unten':klotz(3.35),'lang':klotz(15.6)}
 if __name__=='__main__':
-    T={'uA':unterteil('A'),'uB':unterteil('B'),'rahmen':rahmen(),'eins':einteilig()}; T.update({'st_'+k:v for k,v in stopfen().items()})
+    T={'uA':unterteil('A'),'rahmen':rahmen(),'eins':einteilig()}; T.update({'st_'+k:v for k,v in stopfen().items()})
     for n,s in T.items():
         s.exportBrep('dn_%s.brep'%n); b=s.BoundingBox(); print(n,len(s.Solids()),len(s.Shells()),BRepCheck_Analyzer(s.wrapped).IsValid(),round(s.Volume()),[round(x,2) for x in(b.xmin,b.xmax,b.ymin,b.ymax,b.zmin,b.zmax)],flush=True)
     print('alt',round(L('dk_p').Volume()),round(L('dkf_p').Volume()))
