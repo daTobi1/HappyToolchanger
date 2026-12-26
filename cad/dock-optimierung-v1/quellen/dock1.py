@@ -12,6 +12,7 @@ def gross(s):
 PY=-63.2; PT=-45.9          # Profil 2020: Nutmitte y, Oberkante z
 MB=[(-19.69,-52.99),(-19.69,-20.39),(19.69,-52.99),(19.69,-20.39)]; MBZ=(-37.14,-33.94)   # Magnete im Unterteil (Achse z)
 WS=[(sx*24.5,y) for sx in(-1,1) for y in(-43.5,-35.0)]   # Haltewinkel: Schrauben ins Unterteil
+SP=0.83   # einteiliges Dock: vordere Platte so weit nach hinten, dass 1,0 mm Spalt zum Cowl bleibt
 PZ=[(-19.0,-39.25),(19.0,-39.25)]   # Passzapfen am Haltewinkel (Raute, druckt ohne Stuetze), Taschen im Unterteil
 def raute(x,y,r,z0,z1,lang=0): return cq.Workplane('XY',origin=(0,0,z0)).polyline([(x-r-lang,y),(x-lang,y+r)]+([(x+lang,y+r)] if lang else [])+[(x+r+lang,y),(x+lang,y-r)]+([(x-lang,y-r)] if lang else [])).close().extrude(z1-z0).val()
 MFO=[(-18.48,26.93),(18.52,26.93)]; MFU=[(-19.7,-27.05),(19.69,-27.05)]; MFY=(-60.72,-57.42)   # Magnete im Rahmen (Achse y)
@@ -40,13 +41,15 @@ def rahmen(seite=False):
         else: f=f.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],-37,z))                      # zweiteilig: Schlitz von unten, das Unterteil deckt ihn ab
     return gross(f)
 def einteilig(mk=True):
-    b=unterteil('A',mk); f=rahmen(); u=b.fuse(f).fuse(bx(-25.4,25.4,-70.03,-69.6,PT,-33.4))
+    b=unterteil('A',mk); fr=rahmen()   # vordere Platte um SP dicker nach hinten: Spalt zum Cowl 1,0 statt 1,83 mm, Vorderseite bleibt buendig auf dem Druckbett
+    u=b.fuse(fr).fuse(fr.translate(V(0,SP,0))).fuse(bx(-25.4,25.4,-70.03,-69.6+SP,PT,-33.4))
+    for x,z in MFO+MFU: u=u.fuse(bx(x-3.2,x+3.2,MFY[0]-.1,MFY[0]+SP,-36.4 if z<0 else z-3.2,z+3.2 if z<0 else 33.8))   # Rest der alten Taschen vor den neuen schliessen
+    for x,z in MFO: u=u.cut(bx(x-3.075,x+3.075,MFY[0]+SP,MFY[1]+SP,z,34.5)).cut(cy(x,z,MFY[0]+SP,MFY[1]+SP,6.1))   # Magnettaschen oben wandern mit nach hinten
     f0=b.intersect(bx(-34.0,34.0,-69.4,-69.3,-60,0)); q=cq.Compound.makeCompound([cq.Solid.extrudeLinear(w,V(0,-.75,0)) for w in f0.Faces() if abs(w.normalAt().y)>.99 and w.Center().y<-69.35]); u=u.fuse(q.intersect(bx(-40,40,-70.03,-69,-60,0)))
-    u=u.fuse(bx(-25.4,-13.4,-69.9,-56.9,-36.6,-33.4).fuse(bx(13.4,25.4,-69.9,-56.9,-36.6,-33.4)))   # Fuge zwischen Rahmenfuss und Unterteil fuellen
+    u=u.fuse(bx(-25.4,-13.4,-69.9,-56.9+SP,-36.6,-33.4).fuse(bx(13.4,25.4,-69.9,-56.9+SP,-36.6,-33.4)))   # Fuge zwischen Rahmenfuss und Unterteil fuellen
     for sx in(-1,1):   # Ausrundung R4,4 in der Innenecke Rahmenschenkel/Unterteil: weicher Dick-duenn-Uebergang, weniger Verzug und Kerbwirkung
-        u=u.fuse(bx(min(sx*25.3,sx*29.85),max(sx*25.3,sx*29.85),-70.03,-56.8,-21.2,-16.5).cut(cy(sx*29.85,-16.5,-71,-56,8.8)))
-    for x in(-19.5,19.5): u=u.cut(cz(x,PY,PT-3,-21.9,4.2))
-    for x,z in MFU: u=u.cut(bx(x-3.05,x+3.05,MFY[0],MFY[1],PT-2,z)).cut(cy(x,z,MFY[0],MFY[1],6.1))   # einteilig: Schlitz von unten durch das Unterteil, das Profil deckt ihn ab
+        u=u.fuse(bx(min(sx*25.3,sx*29.85),max(sx*25.3,sx*29.85),-70.03,-56.8+SP,-21.2,-16.5).cut(cy(sx*29.85,-16.5,-71,-55,8.8)))
+    for x,z in MFU: u=u.cut(bx(x-3.05,x+3.05,MFY[0]+SP,MFY[1]+SP,PT-2,z)).cut(cy(x,z,MFY[0]+SP,MFY[1]+SP,6.1))   # einteilig: Schlitz von unten durch das Unterteil, das Profil deckt ihn ab
     return gross(u)
 def vorn():   # D: einteilig, von vorn waagerecht in die vordere Profilnut geschraubt
     u=einteilig(False); VF=-78.2

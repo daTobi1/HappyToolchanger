@@ -41,7 +41,7 @@ Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruck
 | | A: zweiteilig | C: einteilig |
 |---|---|---|
 | Teile je Dock | Unterteil + Rahmen + Haltewinkel | Dock + Haltewinkel |
-| Gewicht (gerechnet) | 37,1 g + 21,7 g + 9,8 g, mit hinterer Platte 7,6 g mehr | 58,9 g + 9,8 g, mit hinterer Platte 7,6 g mehr |
+| Gewicht (gerechnet) | 37,1 g + 21,7 g + 9,8 g, mit hinterer Platte 7,6 g mehr | 62,1 g + 9,7 g, mit hinterer Platte 7,2 g mehr |
 | Ausrichtung am Profil | Haltewinkel an der Profilrückseite | Haltewinkel an der Profilrückseite |
 | Rahmen rechtwinklig zum Unterteil | über zwei Schrauben, auf der Werkbank | fest eingedruckt |
 | Platzbedarf im Drucker | wie heute | wie heute |
@@ -50,6 +50,17 @@ Das Dock wird nicht mehr von oben geschraubt. Unter jedes Dock kommt ein gedruck
 **Einteilig (nur C):** Rahmen und Unterteil sind ein Stück. Der Rahmen kann nicht mehr schief oder verdreht
 angeschraubt werden, es gibt eine Fuge weniger und ein Teil weniger. Nachteil: beim Wechsel muss immer das
 ganze Dock neu gedruckt werden.
+
+## Spalt vorn zwischen Dock und Druckkopf
+
+Mit den getrennten Teilen (heute und Variante A) sind es im Modell 1,83 mm zwischen der Vorderseite des Cowls
+und der vorderen Platte. Dabei ist die Lage der vorderen Platte auf dem Dock meine Annahme (bündig mit der
+Dock-Vorderkante), nicht gemessen.
+
+Beim **einteiligen Dock C ist der Spalt auf 1,0 mm gesetzt**. Die vordere Platte ist dafür um 0,83 mm nach
+hinten dicker, ihre Vorderseite bleibt bündig auf dem Druckbett. Die vier Magnete der Platte sind mitgewandert
+und sitzen damit 0,83 mm näher am Cowl, die Haut davor ist unverändert dünn. Die zwei senkrechten Bohrungen
+der alten Befestigung von oben gibt es in C nicht mehr, sie werden nicht gebraucht.
 
 ## Hintere Platte fest am Dock
 

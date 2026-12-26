@@ -7,13 +7,14 @@ MB=[(-19.69,-52.99),(-19.69,-20.39),(19.69,-52.99),(19.69,-20.39)]
 mz=lambda x,y,d=0:cq.Solid.makeCylinder(3,3,V(x,y,-37.05-d),V(0,0,1)); my=lambda x,z:cq.Solid.makeCylinder(3,3,V(x,-60.6,z),V(0,1,0))
 S={k:L('dn_st_'+k) for k in('rund','oben','unten','lang')}
 def teile(v,ex=0):
+    sp=V(0,.83 if v=='C' else 0,0)   # einteilig: vordere Platte 0,83 mm weiter hinten
     T=[(L('dn_u'+v),TE),(L('dn_rahmen').translate(V(0,0,ex*.9)),OR)] if v in 'AB' else [(L('dn_eins'),TE)]
     T+=[(L('dn_winkel').translate(V(0,ex*1.2,-ex*1.2)),(.95,.75,.2))]
     for x,y in MB: T+=[(mz(x,y,ex),RO),(S['rund'].translate(V(x,y,-45.8-ex*1.9)),GN)]
-    for x,z in((-18.48,26.93),(18.52,26.93)): T+=[(my(x,z).translate(V(0,0,ex*(.9 if v in 'AB' else 0)+ex*.55)),RO),(S['oben'].translate(V(x,-60.67,30.0+ex*(.9 if v in 'AB' else 0)+ex*.95)),GN)]
+    for x,z in((-18.48,26.93),(18.52,26.93)): T+=[(my(x,z).translate(sp+V(0,0,ex*(.9 if v in 'AB' else 0)+ex*.55)),RO),(S['oben'].translate(sp+V(x,-60.67,30.0+ex*(.9 if v in 'AB' else 0)+ex*.95)),GN)]
     for x,z in((-19.7,-27.05),(19.69,-27.05)):
         if v in 'AB': T+=[(my(x,z).translate(V(0,0,ex*.45)),RO),(S['unten'].translate(V(x,-60.67,-33.45+ex*.25)),GN)]
-        else: T+=[(my(x,z).translate(V(0,0,-ex*1.5)),RO),(S['lang'].translate(V(x,-60.67,-45.75-ex*2.1)),GN)]
+        else: T+=[(my(x,z).translate(sp+V(0,0,-ex*1.5)),RO),(S['lang'].translate(sp+V(x,-60.67,-45.75-ex*2.1)),GN)]
     return T
 def bild(aus,F,cols,size):
     w=vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.SetSize(*size); w.SetMultiSamples(8); rows=-(-len(F)//cols)
