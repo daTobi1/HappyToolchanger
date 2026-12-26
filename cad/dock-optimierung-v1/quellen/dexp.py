@@ -1,7 +1,7 @@
 from stl import *
 import cadquery as cq,os,numpy as np
 from dbild import teile
-V=cq.Vector; L=lambda n:cq.Shape.importBrep('dn_%s.brep'%n)
+V=cq.Vector; L=lambda n:cq.Shape.importBrep(('df_%s.brep' if os.path.exists('df_%s.brep'%n) else 'dn_%s.brep')%n)   # df_: mit Fase an den Bettkanten (fase.py)
 def netz(s,rot=None):
     if rot: s=s.rotate(V(0,0,0),V(*rot[0]),rot[1])
     b=s.BoundingBox(); s=s.translate(V(-(b.xmin+b.xmax)/2,-(b.ymin+b.ymax)/2,-b.zmin)); 
