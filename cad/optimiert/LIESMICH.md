@@ -154,7 +154,7 @@ Verglichen wird die Wärme, die die Luft dem Bauteil abnimmt, nicht nur die Luft
 
 - Nur mit den Leitstegen bleibt hinten direkt an der Düse ein Loch. Mit dem Ringkanal ist jede dieser Stellen besser als heute.
 - Ein kürzerer Ringkanal (Fangkante y = -43,4 statt -39,2) kühlt vorne stärker (16,2), hinten direkt an der Düse aber etwas schlechter als heute (10,2). Verworfen.
-- Überhang zur Seite (heute / neu, eigenes Rechennetz, nicht mit der Tabelle vergleichbar): Kante 14,5 / 15,5, direkt an der Düse 15,6 / 14,6, Oberfläche bis 5 mm um die Düse 10,0 / 13,6 kW/m². Die Seite war schon heute gut gekühlt und bleibt es.
+- Überhang zur Seite (heute / neu, eigenes Rechennetz, nicht mit der Tabelle vergleichbar): Kante 14,5 / 15,5, direkt an der Düse 15,6 / 14,6, Oberfläche bis 5 mm um die Düse 10,0 / 13,6 kW/m². Die Seite war schon heute gut gekühlt und bleibt es. Direkt an der Düse ist es dort rund 6 % weniger, und am Heizblock vorbei strömt in diesem Fall mehr Luft (2,2 statt 0,8 m/s). Deshalb Silikonsocke und neues PID.
 - Die absoluten Werte hängen stark vom Rechennetz ab (grobes Netz rund ein Drittel niedriger). Aussagekräftig ist nur der Vergleich.
 - Der Ringkanal wird im selben Hitzemodell höchstens 103 °C warm, das heutige Cowl 163 °C (das Modell rechnet zu heiß). Abstand zum Hotend 4,6 mm. Mit Silikonsocke drucken und danach PID bei laufendem Bauteillüfter neu einmessen.
 - In der Tabelle war die Front noch offen. Mit geschlossener Front: vorne 12,8 und direkt an der Düse 10,1, hinten 15,4 und 14,8. Drei weitere Kanalformen (Schlitz näher an der Düse, schräg nach unten gerichtet, kürzerer Kanal) waren insgesamt nicht besser.
