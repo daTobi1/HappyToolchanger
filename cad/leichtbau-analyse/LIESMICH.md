@@ -43,3 +43,18 @@ Ergebnis: Taschen sparen gedruckt nur etwa 1 g, weil jede Tasche neue Wände bra
 - Die gedruckten Teile bestehen schon überwiegend aus Wand. Über Formen und Taschen sind am ganzen Kopf nur etwa 2 bis 4 g zu holen.
 - Füllung 25 % statt 40 % bei Mount und Backplate: zusammen etwa 2 g, Steifigkeit dabei nicht nachgerechnet.
 - Größere Hebel liegen außerhalb der Druckteile: Extruder, Hotend, Lüfter, Platine und die Stahlteile.
+
+## Leichterer SHT36-Halter (`SHT36_Halter_leicht.stl/.step`)
+
+Der Halter (Platte hinter dem Extruder-Motor, trägt Platine, Käfig und die obere Lasche) wiegt gedruckt 6,9 g. Er ist ein 9 mm breiter Halbring mit einer 8 mm breiten Sehne zwischen den beiden Schraubaugen.
+
+Änderung: Die Sehne ist auf einen 3,2 mm breiten Steg am unteren Rand verkleinert. Alle Anschlüsse (Schraubaugen, Platinenaugen, Lasche, Dicke) sind unverändert, es wurde nur Material entfernt. Dadurch gibt es keine neuen Kollisionen, und der Druck bleibt wie bisher flach auf der Vorderseite.
+
+| | gedruckt | Lasche 10 N x / y / z | Platinenaugen 10 N x / y / z |
+|---|---|---|---|
+| heute | 6,9 g | 0,224 / 1,071 / 0,135 mm | 0,113 / 0,044 / 0,198 mm |
+| leicht | 5,9 g | 0,240 / 1,087 / 0,140 mm | 0,126 / 0,048 / 0,202 mm |
+
+Gerechnet mit den beiden Abstandshaltern, vorne eingespannt. Der leichte Halter spart 1,0 g und ist je nach Richtung 2 bis 12 % weicher.
+
+Verworfene Varianten: Sehne ganz weg und Bogen 2 mm schmaler spart 2,1 g, die Platinenaugen werden seitlich aber 66 % weicher. Versteifungsrippen nach hinten wurden nicht eingebaut, weil die Platine und ihre Bauteile nicht im Modell sind und der Platz dort unbekannt ist.
