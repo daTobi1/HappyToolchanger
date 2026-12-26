@@ -49,6 +49,7 @@ docs/backups/
 !/cad/neu/
 !/cad/original/
 !/cad/optimierung-v*/
+!/cad/dock-optimierung-v*/
 /cad/original/*.step
 /cad/original/*.sc
 /cad/neu/Voron*_StealthChanger.*
