@@ -3,7 +3,9 @@ Koordinaten wie im Voron350-Modell, Ecke vorne links. Alle vier Ecken nutzen die
 import cadquery as cq
 XF, XA, YA, ZA = -108.0, -101.2, -43.95, 437.08   # Profilflaeche, Rollenachse
 XV = -87.0                                        # Vorderseite Gehaeuse
-AUF, AB = 3.0, 4.0                                # Spannweg ab heutiger Rollenposition
+AUF, AB = 2.5, 4.0                                # Spannweg ab heutiger Rollenposition
+ZU = 429.5                                        # Unterkante, 1,4 mm hoeher als der alte Block
+XN = XA+2.6                                       # Aussparung Eckabdeckung (Corner Cable Hide): x < XN
 SP = 0.12                                         # Fuehrungsspiel je Seite
 
 
@@ -34,11 +36,17 @@ def cy(v0, v1, d):
     return cq.Workplane("XZ", origin=(XA, YA+v1, ZA)).circle(d/2).extrude(v1-v0)
 
 
+def grundriss(pts, z0, z1):
+    """Umriss in (x, |v|), nach beiden Seiten gespiegelt, extrudiert von z0 nach z1"""
+    p = [(x, YA+v) for x, v in pts]+[(x, YA-v) for x, v in reversed(pts)]
+    return cq.Workplane("XY", origin=(0, 0, z0)).polyline(p).close().extrude(z1-z0)
+
+
 def schlitten(sp=0.0):
     b, h = 15.0-sp, 9.0-sp
-    s = prof(kontur(b, h, 428.08, 446.0, 459.2), -105.4, -91.2).edges("|Z").chamfer(0.4)  # Fluegel und Hals
-    s = s.union(prof(kontur(11.2, h-0.5, 428.08, 446.0, 459.2), -107.7, -104.9))    # Ruecken
-    s = s.faces("<Z").edges().chamfer(0.6)
+    s = prof(kontur(b, h, ZU, 446.0, 459.2), -107.7, -91.2).edges(">X").chamfer(0.4)
+    # hinten 0,3 mm Luft zur Eckabdeckung, dann 45-Grad-Schraege gegen die hinteren Leisten
+    s = s.intersect(grundriss([(-91, b), (XN, b), (XN, b-0.3), (-104.1, b-0.3), (-107.6, b-3.8), (-108, b-3.8)], 420, 470))
     s = s.cut(q(-120, -80, -7.9, 7.9, 420, 446.9))                       # Rollentasche
     for a in (-1, 1):
         s = s.union(cy(min(a*7.5, a*8.2), max(a*7.5, a*8.2), 7.4))       # Anlaufbund, 15 mm Weite wie bisher
@@ -49,11 +57,14 @@ def schlitten(sp=0.0):
 
 def gehaeuse():
     g = q(XF, XV, -23.6, 23.6, 451.9, 471.9).edges("|Z and >X").chamfer(1.2)
-    g = g.union(q(XF, XV, -20, 20, 428.08, 452.5).edges("|Z and >X").chamfer(1.2))
+    g = g.union(q(XF, XV, -20, 20, ZU, 452.5).edges("|Z and >X").chamfer(1.2))
+    for a in (-1, 1):                                                    # Abdeckung liegt bei z 439,0 bis 452,0 ab |v| 15,2
+        g = g.cut(q(-120, XN, *sorted((a*14.9, a*30)), ZA+1.5, ZA+15.3))
     b, h = 15+SP, 9+SP
-    g = g.cut(prof(kontur(b, h, 420, 446+AUF+0.3, 463.4), -105.55, -91.0))    # Fuehrungskanal
-    g = g.cut(prof(kontur(11.4, h, 420, 446+AUF+0.3, 463.4), -120, -105.5))   # Ruecken offen zum Profil
+    g = g.cut(prof(kontur(b, h, 420, 446+AUF+0.3, 463.4), -120, -91.0))       # Fuehrungskanal
     g = g.cut(prof(kontur(11.4, h, 420, 446+AUF+0.3-2.4, 455), -91.1, -80))   # Sichtfenster vorne
+    for a in (-1, 1):                                                    # hintere Leisten, 45 Grad, ohne Stuetze druckbar
+        g = g.union(cq.Workplane("XY", origin=(0, 0, ZU)).polyline([(x, YA+a*v) for x, v in ((-103.9, b), (-103.9, b+1), (XF, b+1), (XF, 11.4), (-107.62, 11.4))]).close().extrude(ZA+1.5-ZU))
     g = g.cut(cz(460, 480, 4.5)).cut(cz(467.0, 480, 9.8))                     # M4 von oben, Kopf versenkt
     for a in (-1, 1):
         g = g.cut(cx(-120, -80, a*17.2, 461.9, 5.4)).cut(cx(-97.4, -80, a*17.2, 461.9, 10.0))
@@ -74,7 +85,7 @@ def normteile(hub=0.0):
     return {"M4x20": k, "Scheibe_M4": w, "Stoppmutter_M4": m, "Stift_5x28": p, "M5x16": cq.Workplane(cq.Compound.makeCompound(s5.vals()))}
 
 
-def druck(s):
-    """auf den Kopf gestellt, Oberseite auf z=0"""
-    s = s.rotate((0, 0, 0), (1, 0, 0), 180); b = s.val().BoundingBox()
+def druck(s, liegend=False):
+    """Schlitten auf dem Kopf, Gehaeuse (liegend) auf der Vorderseite, Unterseite auf z=0"""
+    s = s.rotate((0, 0, 0), (0, 1, 0), 90) if liegend else s.rotate((0, 0, 0), (1, 0, 0), 180); b = s.val().BoundingBox()
     return s.translate((-(b.xmin+b.xmax)/2, -(b.ymin+b.ymax)/2, -b.zmin))

@@ -14,7 +14,9 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 - Die Rolle sitzt in einem Schlitten, der links, rechts, vorne und hinten im Gehäuse geführt ist. Bei 0,12 mm Spiel je Seite kann er rechnerisch höchstens 0,32 Grad kippen, das sind 0,05 mm über die 9 mm Riemenbreite.
 - Das Gehäuse bleibt fest am Profil. Stege in der Profilnut richten es aus. Beim Spannen wird nichts gelöst.
 - Die Stoppmutter hält die Einstellung.
-- Rollenposition wie bisher. Spannweg 3 mm nach oben und 4 mm nach unten (1 mm Rolle = 2 mm Riemen). Oben schlägt der Schlitten am Gehäuse an, bevor die Schraube den Riemen erreicht (dann noch ca. 1 mm Luft).
+- Rollenposition wie bisher. Spannweg 2,5 mm nach oben und 4 mm nach unten (1 mm Rolle = 2 mm Riemen).
+- **Die Schraube kann die Rolle nicht blockieren:** Sie dreht sich nur auf der Stelle und zieht den Schlitten hoch. Bei 2,9 mm schlägt er am Gehäuse an, dann bleiben bis zum Riemen noch 1,1 mm (0,3 mm, falls die Scheibe fehlt). Das gilt für M4x20, **keine längere Schraube nehmen**.
+- Hinten seitlich ausgespart für die Eckabdeckungen (Corner Cable Hide), rechnerisch 0,3 mm Luft am Gehäuse und 0,5 mm am Schlitten.
 - Oben bündig mit dem Profil, der Schraubenkopf steht nicht vor.
 
 ## Druckteile je Ecke
@@ -24,7 +26,7 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 | `Z-Spanner_Schlitten.stl` | 4 |
 | `Z-Spanner_Schlitten_mehr_Spiel.stl` | nur falls der normale klemmt (0,20 statt 0,12 mm je Seite) |
 
-ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Oberseite auf dem Bett. Erst eine Ecke drucken und den Schlitten probieren, er soll ohne Wackeln von selbst gleiten.
+ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Gehäuse auf der Vorderseite, Schlitten auf dem Kopf. Erst eine Ecke drucken und den Schlitten probieren, er soll ohne Wackeln von selbst gleiten.
 
 ## Normteile je Ecke
 - 1x M4x20 Zylinderkopf (DIN 912), 1x Scheibe M4 (9 mm), 1x Stoppmutter M4 (DIN 985)
@@ -41,7 +43,8 @@ ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Obe
 
 ## Geprüft
 - Keine Überschneidung über den ganzen Spannweg mit Rolle, Riemen, Schrauben, Profilen und Nachbarteilen, alle vier Ecken, beide Drucker (Modelle aus `cad/neu`)
-- Nicht enthalten in diesen Modellen und daher noch offen: die Eckabdeckungen (Corner Cable Hide). Die Führungswangen reichen 24 mm unter das obere Profil und halten 4 mm Abstand zum senkrechten Profil.
+- Eckabdeckungen: Lage am vollständigen Modell gemessen (Fassung 1 stieß dort an). Fassung 2 ist gegen den Hüllquader dieser Überschneidung geprüft und frei
+- 250er hinten rechts: Im Modell steht das Cable Cover des A-Antriebs sehr nah unter der Rolle, auch der alte Block berührt es dort. Gehäuse und Schlitten sind deshalb unten 1,4 mm kürzer als der alte Block. Am Drucker bei Z max den Abstand ansehen
 - Nicht geprüft: Festigkeit und Dauerverhalten bei Kammertemperatur
 
 Maße stehen in `quellen/zspanner.py`, `quellen/export.py` erzeugt alle Dateien.
