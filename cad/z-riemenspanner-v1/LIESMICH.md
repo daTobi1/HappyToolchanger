@@ -15,7 +15,8 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 - Das Gehäuse bleibt fest am Profil. Stege in der Profilnut richten es aus. Beim Spannen wird nichts gelöst.
 - Die Stoppmutter hält die Einstellung.
 - Rollenposition wie bisher. Spannweg 2,5 mm nach oben und 4 mm nach unten (1 mm Rolle = 2 mm Riemen).
-- **Die Schraube kann die Rolle nicht blockieren:** Sie dreht sich nur auf der Stelle und zieht den Schlitten hoch. Bei 2,9 mm schlägt er am Gehäuse an, dann bleiben bis zum Riemen noch 1,1 mm (0,3 mm, falls die Scheibe fehlt). Das gilt für M4x20, **keine längere Schraube nehmen**.
+- **Die Schraube kann Riemen und Rolle nicht erreichen:** Unter der Mutter ist der Schlitten geschlossen (1,8 mm Boden). Mit M4x16 schlägt der Schlitten bei 2,9 mm am Gehäuse an, bis zum Riemen bleiben 5,1 mm. Eine längere Schraube setzt vorher am Boden auf (M4x20 schon 0,9 mm unter der heutigen Rollenposition), dann lässt sich der Riemen nicht richtig spannen. In dem Fall nicht mit Kraft weiterdrehen, sondern M4x16 nehmen.
+- M4x16 ist die längste passende Schraube: Zwischen Rolle und Profiloberkante sind 25,8 mm Platz, davon gehen Kopf, Scheibe, Spannweg und Boden ab.
 - Hinten seitlich ausgespart für die Eckabdeckungen (Corner Cable Hide), rechnerisch 0,3 mm Luft am Gehäuse und 0,5 mm am Schlitten.
 - Oben bündig mit dem Profil, der Schraubenkopf steht nicht vor.
 
@@ -29,7 +30,7 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Gehäuse auf der Vorderseite, Schlitten auf dem Kopf. Erst eine Ecke drucken und den Schlitten probieren, er soll ohne Wackeln von selbst gleiten.
 
 ## Normteile je Ecke
-- 1x M4x20 Zylinderkopf (DIN 912), 1x Scheibe M4 (9 mm), 1x Stoppmutter M4 (DIN 985)
+- 1x M4x16 Zylinderkopf (DIN 912), 1x Scheibe M4 (9 mm), 1x Stoppmutter M4 (DIN 985)
 - 1x Zylinderstift 5x28 als Achse. Eine Schraube als Achse passt nicht, ihr Kopf würde im Gehäuse klemmen.
 - 2x M5x16 Linsenkopf in die vorhandenen Nutensteine (auf 34,4 mm Abstand schieben)
 - vorhandene Rolle 20T für 9-mm-Riemen, mit den vorhandenen 1-mm-Scheiben. Die Tasche ist wie bisher 15 mm breit.
@@ -37,7 +38,7 @@ ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Geh
 ## Einbau
 1. Gantry nach unten fahren und abstützen, Drucker ausschalten. Immer nur eine Ecke umbauen.
 2. Alten Halter und Block abnehmen. Gehäuse mit den Stegen in die Nut setzen, M5 festziehen.
-3. Stoppmutter von unten in den Schlitten drücken, Nylonring nach unten. Rolle mit Riemen einsetzen, Stift durchstecken.
+3. Stoppmutter von vorne in den Schlitz im Schlitten schieben, Nylonring nach unten. Rolle mit Riemen einsetzen, Stift durchstecken.
 4. Schlitten von unten ins Gehäuse schieben, M4 von oben eindrehen. Das Gehäuse sichert den Stift.
 5. Alle vier Riemen gleich spannen, danach Quad Gantry Level.
 

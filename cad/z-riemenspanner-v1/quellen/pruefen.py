@@ -8,8 +8,8 @@ V = lambda a, b: round(a.intersect(b).Volume(), 3)
 rolle = [S(216), S(217)]; mv = lambda k, h: k.translate(cq.Vector(0, 0, h))
 for h in (-AB, 0, AUF):
     sh = mv(s, h); n = {k: w.val() for k, w in normteile(h).items()}
-    print('Hub', h, 'Schl/Geh', V(sh, g), 'Schl/Rolle', [V(sh, mv(r, h)) for r in rolle], 'Geh/Rolle', [V(g, mv(r, h)) for r in rolle], 'Schraube/Rolle', [V(n['M4x20'], mv(r, h)) for r in rolle],
-          'Schraube/Schl', V(n['M4x20'], sh), 'Mutter/Schl', V(n['Stoppmutter_M4'], sh), 'Riemen/Geh', V(S(272), g), 'Riemen/Schl', V(mv(S(272), h), sh), 'Abstand Spitze-Flansch', round(n['M4x20'].distance(mv(rolle[0], h)), 2))
+    print('Hub', h, 'Schl/Geh', V(sh, g), 'Schl/Rolle', [V(sh, mv(r, h)) for r in rolle], 'Geh/Rolle', [V(g, mv(r, h)) for r in rolle], 'Schraube/Rolle', [V(n['M4'], mv(r, h)) for r in rolle],
+          'Schraube/Schl', V(n['M4'], sh), 'Mutter/Schl', V(n['Stoppmutter_M4'], sh), 'Riemen/Geh', V(S(272), g), 'Riemen/Schl', V(mv(S(272), h), sh), 'Abstand Spitze-Flansch', round(n['M4'].distance(mv(rolle[0], h)), 2))
 print('Normteile/Gehaeuse', {k: V(w.val(), g) for k, w in N.items()})
 print('Hubreserve oben', V(mv(s, AUF+.25), g), V(mv(s, AUF+.5), g))
 bb = lambda k: (lambda b: (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax))(k.BoundingBox())
