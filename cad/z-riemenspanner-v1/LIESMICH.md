@@ -14,7 +14,7 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 - Die Rolle sitzt in einem Schlitten, der links, rechts, vorne und hinten im Gehäuse geführt ist. Bei 0,12 mm Spiel je Seite kann er rechnerisch höchstens 0,32 Grad kippen, das sind 0,05 mm über die 9 mm Riemenbreite.
 - Das Gehäuse bleibt fest am Profil. Stege in der Profilnut richten es aus. Beim Spannen wird nichts gelöst.
 - Die Stoppmutter hält die Einstellung.
-- Rollenposition wie bisher. Spannweg 2,5 mm nach oben und 4 mm nach unten (1 mm Rolle = 2 mm Riemen).
+- Rollenposition wie bisher. Spannweg 2,5 mm nach oben und 4 mm nach unten (1 mm Rolle = 2 mm Riemen). Im Betrieb die Rolle höchstens 0,9 mm tiefer stehen lassen als heute: Erst ab dort greift die Stoppmutter über ihre ganze Höhe. Der Weg darunter ist nur zum Einfädeln. Steht die gespannte Rolle tiefer, den Riemen an der Klemme nachsetzen.
 - **Die Schraube kann Riemen und Rolle nicht erreichen:** Unter der Mutter ist der Schlitten geschlossen (1,8 mm Boden). Mit M4x16 schlägt der Schlitten bei 2,9 mm am Gehäuse an, bis zum Riemen bleiben 5,1 mm. Eine längere Schraube setzt vorher am Boden auf (M4x20 schon 0,9 mm unter der heutigen Rollenposition), dann lässt sich der Riemen nicht richtig spannen. In dem Fall nicht mit Kraft weiterdrehen, sondern M4x16 nehmen.
 - M4x16 ist die längste passende Schraube: Zwischen Rolle und Profiloberkante sind 25,8 mm Platz, davon gehen Kopf, Scheibe, Spannweg und Boden ab.
 - Hinten seitlich ausgespart für die Eckabdeckungen (Corner Cable Hide), rechnerisch 0,3 mm Luft am Gehäuse und 0,5 mm am Schlitten.
