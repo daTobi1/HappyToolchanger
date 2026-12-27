@@ -1,5 +1,4 @@
 import json,sys
-sys.path.insert(0,'/tmp/s')
 from OCP.BinTools import BinTools
 from OCP.TopoDS import TopoDS_Shape,TopoDS_Iterator
 import cadquery as cq
