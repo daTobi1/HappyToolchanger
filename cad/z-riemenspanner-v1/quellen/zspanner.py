@@ -3,10 +3,13 @@ Koordinaten wie im Voron350-Modell, Ecke vorne links. Alle vier Ecken nutzen die
 import cadquery as cq
 XF, XA, YA, ZA = -108.0, -101.2, -43.95, 437.08   # Profilflaeche, Rollenachse
 XV = -87.0                                        # Vorderseite Gehaeuse
-AUF, AB = 2.5, 4.0                                # Spannweg ab heutiger Rollenposition
+AUF, AB = 4.3, 3.2                                # Spannweg ab heutiger Rollenposition, Mutter greift ganz
+KOPF, PLATTE = 447.6, 451.6                       # Auflage Schraubenkopf, Oberseite Schlittenplatte
+BODEN = PLATTE+AUF+0.2                            # Unterseite des Gehaeusebodens unter der Mutter
+MUT = BODEN+2.5                                   # Auflage der Scheibe
+M5V = 17.6
 ZU = 429.5                                        # Unterkante, 1,4 mm hoeher als der alte Block
 XN = XA+2.6                                       # Aussparung Eckabdeckung (Corner Cable Hide): x < XN
-BODEN = 448.7                                     # geschlossener Boden (1,8 mm) zwischen Schraube und Rolle
 SP = 0.12                                         # Fuehrungsspiel je Seite
 
 
@@ -44,16 +47,18 @@ def grundriss(pts, z0, z1):
 
 
 def schlitten(sp=0.0):
-    b, h = 15.0-sp, 9.0-sp
-    s = prof(kontur(b, h, ZU, 446.0, 460.2), -107.7, -91.2).edges(">X").chamfer(0.4)
+    b, h = 15.0-sp, 12.0-sp
+    s = prof(kontur(b, h, ZU, 446.0, PLATTE), -107.7, -91.2).edges(">X").chamfer(0.4)
     # hinten 0,3 mm Luft zur Eckabdeckung, dann 45-Grad-Schraege gegen die hinteren Leisten
     s = s.intersect(grundriss([(-91, b), (XN, b), (XN, b-0.3), (-104.1, b-0.3), (-107.6, b-3.8), (-108, b-3.8)], 420, 470))
-    s = s.cut(q(-120, -80, -7.9, 7.9, 420, 446.9))                       # Rollentasche
+    s = s.cut(q(-120, -80, -7.9, 7.9, 420, 446.7))                       # Rollentasche
+    s = s.union(q(-107.7, -91.2, -4.8, 4.8, 444.8, 447))                 # Steg zwischen den Bordscheiben, haelt den Sechskant
     for a in (-1, 1):
+        s = s.union(q(-107.7, -98.2, *sorted((a*8.1, a*h)), 449, 466.9))  # Fuehrungsarme neben der Mutter
         s = s.union(cy(min(a*7.5, a*8.2), max(a*7.5, a*8.2), 7.4))       # Anlaufbund, 15 mm Weite wie bisher
-    s = s.cut(cy(-20, 20, 5.05))                                         # Achse 5 mm
-    s = s.cut(q(XA-4.1, -80, -3.6, 3.6, 452.6, 457.8))                   # Tasche Stoppmutter, von vorne
-    return s.cut(cz(BODEN, 470, 4.6))                                    # Schraube endet am Boden ueber der Rolle
+    s = s.cut(cy(-20, 20, 5.0))                                          # Achse 5 mm, stramm
+    s = s.cut(cq.Workplane("XY", origin=(XA, YA, 440)).polygon(6, 7.15/0.8660254).extrude(KOPF-440).rotate((XA, YA, 0), (XA, YA, 1), 30))
+    return s.cut(cz(440, 470, 4.1))
 
 
 def gehaeuse():
@@ -61,32 +66,37 @@ def gehaeuse():
     g = g.union(q(XF, XV, -20, 20, ZU, 452.5).edges("|Z and >X").chamfer(1.2))
     for a in (-1, 1):                                                    # Abdeckung liegt bei z 439,0 bis 452,0 ab |v| 15,2
         g = g.cut(q(-120, XN, *sorted((a*14.9, a*30)), ZA+1.5, ZA+15.3))
-    b, h = 15+SP, 9+SP
-    g = g.cut(prof(kontur(b, h, 420, 446+AUF+0.3, 463.4), -120, -91.0))       # Fuehrungskanal
-    g = g.cut(prof(kontur(11.4, h, 420, 446+AUF+0.3-2.4, 455), -91.1, -80))   # Sichtfenster vorne
-    for a in (-1, 1):                                                    # hintere Leisten, 45 Grad, ohne Stuetze druckbar
-        g = g.union(cq.Workplane("XY", origin=(0, 0, ZU)).polyline([(x, YA+a*v) for x, v in ((-103.9, b), (-103.9, b+1), (XF, b+1), (XF, 11.4), (-107.62, 11.4))]).close().extrude(ZA+1.5-ZU))
-    g = g.cut(cz(460, 480, 4.5)).cut(cz(467.0, 480, 9.8))                     # M4 von oben, Kopf versenkt
+    b, h = 15+SP, 12+SP
+    g = g.cut(prof(kontur(b, h, 420, 446+AUF+0.3, BODEN), -120, -91.0))       # Fuehrungskanal
+    g = g.cut(q(-91.1, -80, -11.4, 11.4, 420, 449))                           # Sichtfenster vorne
     for a in (-1, 1):
-        g = g.cut(cx(-120, -80, a*17.2, 461.9, 5.4)).cut(cx(-97.4, -80, a*17.2, 461.9, 10.0))
-        for v0, v1 in ((10.8, 14.2), (20.2, 23.2)):                           # Stege in der Profilnut
+        g = g.cut(q(-120, -98, *sorted((a*7.9, a*h)), 450, 480))              # Schlitze fuer die Fuehrungsarme
+        # hintere Leisten, 45 Grad, ohne Stuetze druckbar
+        g = g.union(cq.Workplane("XY", origin=(0, 0, ZU)).polyline([(x, YA+a*v) for x, v in ((-103.9, b), (-103.9, b+1), (XF, b+1), (XF, 11.4), (-107.62, 11.4))]).close().extrude(ZA+1.5-ZU))
+    g = g.cut(cz(440, 480, 4.5)).cut(cz(MUT, 480, 11))                        # Mutter von oben, Steckschluessel SW 7
+    for a in (-1, 1):
+        g = g.cut(cx(-120, -80, a*M5V, 461.9, 5.4)).cut(cx(-97.4, -80, a*M5V, 461.9, 10.0))
+        for v0, v1 in ((12.8, 14.6), (20.6, 23.2)):                           # Stege in der Profilnut
             v0, v1 = sorted((a*v0, a*v1))
             g = g.union(q(-109, XF+0.5, v0, v1, 459.0, 464.8).edges("<X").chamfer(0.4))
     return g
 
 
-def normteile(hub=0.0, laenge=16):
-    k = cz(467.8, 471.8, 7).cut(cz(469.8, 480, 3.4)).union(cz(467.8-laenge, 467.9, 4))
-    w = cz(467.0, 467.8, 9).cut(cz(460, 470, 4.3))
-    m = cq.Workplane("XY", origin=(XA, YA, 452.7)).polygon(6, 7/0.8660254).extrude(5).cut(cz(440, 470, 4)).translate((0, 0, hub))
-    p = cy(-14, 14, 5).translate((0, 0, hub))
-    s5 = cq.Workplane()
-    for a in (-1, 1):
-        s5 = s5.add(cx(-97.4, -94.65, a*17.2, 461.9, 9.5).union(cx(-113.4, -97.3, a*17.2, 461.9, 5)).val())
-    return {"M4": k, "Scheibe_M4": w, "Stoppmutter_M4": m, "Stift_5x28": p, "M5x16": cq.Workplane(cq.Compound.makeCompound(s5.vals()))}
+def sechskant(z, h, sw):
+    return cq.Workplane("XY", origin=(XA, YA, z)).polygon(6, sw/0.8660254).extrude(h).rotate((XA, YA, 0), (XA, YA, 1), 30)
 
 
-def druck(s, liegend=False):
-    """Schlitten auf dem Kopf, Gehaeuse (liegend) auf der Vorderseite, Unterseite auf z=0"""
-    s = s.rotate((0, 0, 0), (0, 1, 0), 90) if liegend else s.rotate((0, 0, 0), (1, 0, 0), 180); b = s.val().BoundingBox()
+def normteile(hub=0.0, laenge=20):
+    """Schraube, Stift bewegen sich mit dem Schlitten, Scheibe und Mutter bleiben im Gehaeuse"""
+    v = (0, 0, hub)
+    k = sechskant(KOPF-2.8, 2.8, 7).union(cz(KOPF-1, KOPF+laenge, 4)).translate(v)
+    w = cz(MUT, MUT+0.8, 9).cut(cz(440, 480, 4.3))
+    m = sechskant(MUT+0.8, 5, 7).cut(cz(440, 480, 4))
+    s5 = [cx(-97.4, -94.65, a*M5V, 461.9, 9.5).union(cx(-113.4, -97.3, a*M5V, 461.9, 5)).val() for a in (-1, 1)]
+    return {"M4": k, "Scheibe_M4": w, "Stoppmutter_M4": m, "Stift_5x28": cy(-14, 14, 5).translate(v), "M5x16": cq.Workplane(cq.Compound.makeCompound(s5))}
+
+
+def druck(s, vorn=False):
+    """Gehaeuse auf der Vorderseite (vorn), Schlitten auf der Rueckseite, Unterseite auf z=0"""
+    s = s.rotate((0, 0, 0), (0, 1, 0), 90 if vorn else -90); b = s.val().BoundingBox()
     return s.translate((-(b.xmin+b.xmax)/2, -(b.ymin+b.ymax)/2, -b.zmin))
