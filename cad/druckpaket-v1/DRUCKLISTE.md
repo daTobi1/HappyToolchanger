@@ -29,6 +29,8 @@ Die Dateien hier sind Kopien. Beschreibung, STEP-Dateien und Rechnungen stehen i
 
 ## Einstellungen
 
+Fertige OrcaSlicer-Profile je Teil: `slicer-profile/LIESMICH.md`. Grundwerte daraus:
+
 - ABS oder ASA, Schicht 0,2 mm, 4 Wände, 40 % Füllung, 5 Deck- und Bodenschichten.
 - Ohne Stützen. Alle STL liegen schon richtig: Cowl und Dock mit der Vorderseite auf dem Bett, Haltewinkel mit der Anlagefläche zum Profil auf dem Bett.
 - Für Brücken und Überhänge etwas Bauteillüfter. Geschlossener, warmer Bauraum gegen Verzug.
