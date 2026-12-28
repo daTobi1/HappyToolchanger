@@ -79,10 +79,11 @@ BASIS = {
 PROZESSE = {
     # Duenne Stege, Kanaele ohne Stuetzen, Magnettaschen mit Rastnasen
     "HT 1 Cowl + Magnet-Teststueck": {
-        "brim_width": "3",
+        # Am 28.12.2026 am 350er gedruckt: haelt ohne Rand, langsamere Waende gegen Faeden
+        "brim_type": "no_brim",
         "reduce_crossing_wall": "1",
-        "outer_wall_speed": "60",
-        "inner_wall_speed": "100",
+        "outer_wall_speed": "40",
+        "inner_wall_speed": "60",
         "internal_solid_infill_speed": "100",
         "sparse_infill_speed": "120",
     },
@@ -152,16 +153,28 @@ FILAMENT_BASIS = {
     "close_fan_the_first_x_layers": "3",
     "enable_overhang_bridge_fan": "1",
 }
+LUEFTER = {
+    "fan_min_speed": "15",
+    "fan_max_speed": "40",
+    "overhang_fan_speed": "60",
+    "overhang_fan_threshold": "50%",
+    "slow_down_layer_time": "12",
+    "slow_down_min_speed": "15",
+}
 FILAMENTE = {
-    # Fuer HT 1 und HT 3
-    "SUNLU ABS HT-Teile Luefter": {
-        "fan_min_speed": "15",
-        "fan_max_speed": "40",
-        "overhang_fan_speed": "60",
-        "overhang_fan_threshold": "50%",
-        "slow_down_layer_time": "12",
-        "slow_down_min_speed": "15",
+    # Fuer HT 1, Werte vom gelungenen Cowl T0 (28.12.2026)
+    "SUNLU ABS HT-Cowl": {
+        **LUEFTER,
+        "nozzle_temperature": "255",
+        "nozzle_temperature_initial_layer": "255",
+        **{k: "105" for k in FILAMENT_BASIS if "plate_temp" in k},
+        # Gegen Faeden in den Fenstern des Ringkanals
+        "filament_retraction_length": "1",
+        "filament_retract_before_wipe": "70%",
+        "filament_z_hop": "0.2",
     },
+    # Fuer HT 3
+    "SUNLU ABS HT-Teile Luefter": LUEFTER,
     # Fuer HT 2 und HT 4: Luefter aus, nur an Bruecken 30 %
     "SUNLU ABS HT-Teile ohne Luefter": {
         "fan_min_speed": "0",
@@ -209,7 +222,7 @@ def main():
             dateien.append(ziel)
     with zipfile.ZipFile(HIER / "Orca_Profile_HT-Teile.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for d in dateien:
-            z.writestr(zipfile.ZipInfo(d.name, (2026, 12, 27, 0, 0, 0)), d.read_bytes())
+            z.writestr(zipfile.ZipInfo(d.name, (2026, 12, 28, 0, 0, 0)), d.read_bytes())
 
 
 if __name__ == "__main__":

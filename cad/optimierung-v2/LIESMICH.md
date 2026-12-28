@@ -1,6 +1,6 @@
 # Optimierung v2: neues Cowl für die heutigen Mounts
 
-Stand vom 26. Dezember 2026. Alle Werte sind gerechnet. T0 ist einmal gedruckt (27.12.), eingebaut und getestet ist noch nichts.
+Stand vom 26. Dezember 2026. Alle Werte sind gerechnet. T0 ist gedruckt (28.12., korrigierte Form, sauber), eingebaut und getestet ist noch nichts.
 
 ![Cowl v2](Bild_Cowl_v2.png)
 

@@ -38,7 +38,7 @@
     "enable_support": "0",
     "skirt_loops": "2",
     "skirt_height": "1",
-    "brim_type": "outer_only",
+    "brim_type": "no_brim",
     "brim_object_gap": "0.1",
     "default_acceleration": [
         "4000",
@@ -329,9 +329,25 @@
         "10",
         "10"
     ],
-    "brim_width": "3",
     "reduce_crossing_wall": "1",
     "outer_wall_speed": [
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40",
+        "40"
+    ],
+    "inner_wall_speed": [
         "60",
         "60",
         "60",
@@ -347,23 +363,6 @@
         "60",
         "60",
         "60"
-    ],
-    "inner_wall_speed": [
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100",
-        "100"
     ],
     "internal_solid_infill_speed": [
         "100",

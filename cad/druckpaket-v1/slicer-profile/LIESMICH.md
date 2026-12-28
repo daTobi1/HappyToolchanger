@@ -1,6 +1,6 @@
 # OrcaSlicer-Profile für die Druckteile
 
-Für OrcaSlicer 2.5.4, Düse 0,4 mm, SUNLU ABS. Die Profile gelten für den 250er und den 350er und erscheinen bei allen vier vorhandenen StealthChanger-Druckerprofilen. Alle Teile sind damit probeweise gesliced, gedruckt ist noch nichts.
+Für OrcaSlicer 2.5.4, Düse 0,4 mm, SUNLU ABS. Die Profile gelten für den 250er und den 350er und erscheinen bei allen vier vorhandenen StealthChanger-Druckerprofilen. Alle Teile sind damit probeweise gesliced. Gedruckt ist das Cowl T0 (28.12.2026, 350er): sauber, ohne Rand flach geblieben.
 
 ## Importieren
 
@@ -10,8 +10,8 @@ Orca: Datei, Importieren, Konfigurationen importieren, dann `Orca_Profile_HT-Tei
 
 | Teil | Prozess | Filament | Zeit | Gewicht |
 |---|---|---|---|---|
-| `Magnet_Teststueck` (zuerst) | HT 1 Cowl + Magnet-Teststueck | HT-Teile Luefter | 16 min | 2,4 g |
-| `Cowl_v2_T0` bis `T5` | HT 1 Cowl + Magnet-Teststueck | HT-Teile Luefter | 1 h 34 | 15,7 g |
+| `Magnet_Teststueck` (zuerst) | HT 1 Cowl + Magnet-Teststueck | HT-Cowl | 16 min | 2,4 g |
+| `Cowl_v2_T0` bis `T5` | HT 1 Cowl + Magnet-Teststueck | HT-Cowl | 1 h 45 | 15,5 g |
 | `Dock_einteilig_mit_hinterer_Platte` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 3 h 10 | 50 g |
 | `Dock_einteilig` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 2 h 49 | 44 g |
 | `Haltewinkel` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 42 min | 7,9 g |
@@ -29,20 +29,23 @@ Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stütze
 | | HT 1 Cowl | HT 2 Dock | HT 3 Stopfen | HT 4 Z-Spanner |
 |---|---|---|---|---|
 | Wände | 4 | 4 | 4, voll gefüllt | 6 |
-| Außenwand / Innenwand | 60 / 100 mm/s | 80 / 120 mm/s | 30 / 40 mm/s | 50 / 90 mm/s |
-| Rand (Brim) | 3 mm | 5 mm | 3 mm | 3 mm |
+| Außenwand / Innenwand | 40 / 60 mm/s | 80 / 120 mm/s | 30 / 40 mm/s | 50 / 90 mm/s |
+| Rand (Brim) | ohne | 5 mm | 3 mm | 3 mm |
 | Bauteillüfter | 15 bis 40 %, Überhang 60 % | aus, Brücken 30 % | wie Cowl | aus, Brücken 30 % |
 | Schwerpunkt | Kanäle und Magnettaschen ohne Stützen | wenig Verzug | Maßhaltigkeit der Quetschrippen | Festigkeit und Führungsspiel |
 
 - Beim Z-Spanner sind es 6 statt der 4 Wände aus der Druckliste, weil der Riemen dauerhaft zieht. Außerdem 6 Deck- und Bodenschichten.
 - Die hängenden Senkungen für Schrauben werden bei HT 2 und HT 4 erst überbrückt (Orca: Brücken für Senkbohrungen, teilweise).
 - Düse 265 °C, Bett 110 °C (Texturplatte 105 °C), Fluss 0,95 und 20 mm³/s stammen aus dem vorhandenen Profil „SUNLU ABS - Weiß“. Die Betttemperatur ist für jeden Plattentyp gesetzt.
+- Für das Cowl gilt das eigene Filamentprofil `SUNLU ABS HT-Cowl`: Düse 255 °C, Bett 105 °C, 1 mm Rückzug, davon 70 % vor dem Wischen, Z-Hop 0,2 mm. Das zieht weniger Fäden in den Fenstern des Ringkanals.
 - Pressure Advance kommt aus der Klipper-Config des jeweiligen Tools.
 - Schwindung ist nicht ausgeglichen (100 %). Erst am Teststück prüfen.
 
 ## Beim Drucken
 
 - Kammer 20 bis 30 Minuten bei 110 °C Bett vorheizen, `PRINT_START` wartet darauf nicht. Danach geschlossen abkühlen lassen.
+- Cowl ohne Rand: Platte mit Isopropanol reinigen und 30 Minuten bei 105 °C mit laufendem Nevermore vorheizen, so ist T0 flach geblieben.
+- An den Magnettaschen unten kann das Cowl winzige Löcher haben. Die Wand ist dort nur 0,4 mm dick, also eine Linie. Das ist nur ein Schönheitsfehler. Dicker hieße mehr Abstand zwischen den Magneten und weniger Haltekraft im Dock.
 - STL nicht drehen, sie liegen schon richtig.
 - Orca meldet bei Cowl und Docks „floating regions“. Stützen trotzdem aus lassen. Schicht für Schicht nachgerechnet: Beim Cowl beginnen nur zwei Stellen von 0,2 mm² frei, je eine Schicht unter der Decke der Magnettasche. Bei den Docks sind es Brücken, dazu beim Dock mit hinterer Platte ein 0,1 mm schmaler Streifen.
 - Rand am Schlitten und an den Stopfen sauber entfernen, sonst klemmen sie.
