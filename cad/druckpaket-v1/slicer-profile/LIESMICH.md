@@ -1,0 +1,60 @@
+# OrcaSlicer-Profile für die Druckteile
+
+Für OrcaSlicer 2.5.4, Düse 0,4 mm, SUNLU ABS. Die Profile gelten für den 250er und den 350er und erscheinen bei allen vier vorhandenen StealthChanger-Druckerprofilen. Alle Teile sind damit probeweise gesliced, gedruckt ist noch nichts.
+
+## Importieren
+
+Orca: Datei, Importieren, Konfigurationen importieren, dann `Orca_Profile_HT-Teile.zip` wählen (oder die einzelnen JSON-Dateien aus `prozess` und `filament`). Vorhandene Profile bleiben unverändert.
+
+## Welches Profil für welches Teil
+
+| Teil | Prozess | Filament | Zeit | Gewicht |
+|---|---|---|---|---|
+| `Magnet_Teststueck` (zuerst) | HT 1 Cowl + Magnet-Teststueck | HT-Teile Luefter | 16 min | 2,4 g |
+| `Cowl_v2_T0` bis `T5` | HT 1 Cowl + Magnet-Teststueck | HT-Teile Luefter | 1 h 34 | 15,7 g |
+| `Dock_einteilig_mit_hinterer_Platte` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 3 h 10 | 50 g |
+| `Dock_einteilig` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 2 h 49 | 44 g |
+| `Haltewinkel` | HT 2 Dock + Haltewinkel | HT-Teile ohne Luefter | 42 min | 7,9 g |
+| `Magnet_Sicherungen_1_Cowl` | HT 3 Magnet-Stopfen | HT-Teile Luefter | 8 min | 0,6 g |
+| `Magnet_Stopfen_1_Dock` | HT 3 Magnet-Stopfen | HT-Teile Luefter | 15 min | 1,6 g |
+| `Z-Spanner_Gehaeuse` | HT 4 Z-Spanner | HT-Teile ohne Luefter | 1 h 05 | 15,6 g |
+| `Z-Spanner_Schlitten` | HT 4 Z-Spanner | HT-Teile ohne Luefter | 28 min | 6,5 g |
+
+Zeit je Stück laut Orca, ohne Aufheizen und `PRINT_START`. Das Teststück muss mit demselben Profil wie das Cowl gedruckt werden, sonst sagt es nichts über die Klemmung im Cowl aus.
+
+## Was eingestellt ist und warum
+
+Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stützen, keine schräge Naht (Scarf), genaue Außenwand an.
+
+| | HT 1 Cowl | HT 2 Dock | HT 3 Stopfen | HT 4 Z-Spanner |
+|---|---|---|---|---|
+| Wände | 4 | 4 | 4, voll gefüllt | 6 |
+| Außenwand / Innenwand | 60 / 100 mm/s | 80 / 120 mm/s | 30 / 40 mm/s | 50 / 90 mm/s |
+| Rand (Brim) | 3 mm | 5 mm | 3 mm | 3 mm |
+| Bauteillüfter | 15 bis 40 %, Überhang 60 % | aus, Brücken 30 % | wie Cowl | aus, Brücken 30 % |
+| Schwerpunkt | Kanäle und Magnettaschen ohne Stützen | wenig Verzug | Maßhaltigkeit der Quetschrippen | Festigkeit und Führungsspiel |
+
+- Beim Z-Spanner sind es 6 statt der 4 Wände aus der Druckliste, weil der Riemen dauerhaft zieht. Außerdem 6 Deck- und Bodenschichten.
+- Die hängenden Senkungen für Schrauben werden bei HT 2 und HT 4 erst überbrückt (Orca: Brücken für Senkbohrungen, teilweise).
+- Düse 265 °C, Bett 110 °C (Texturplatte 105 °C), Fluss 0,95 und 20 mm³/s stammen aus dem vorhandenen Profil „SUNLU ABS - Weiß“. Die Betttemperatur ist für jeden Plattentyp gesetzt.
+- Pressure Advance kommt aus der Klipper-Config des jeweiligen Tools.
+- Schwindung ist nicht ausgeglichen (100 %). Erst am Teststück prüfen.
+
+## Beim Drucken
+
+- Kammer 20 bis 30 Minuten bei 110 °C Bett vorheizen, `PRINT_START` wartet darauf nicht. Danach geschlossen abkühlen lassen.
+- STL nicht drehen, sie liegen schon richtig.
+- Orca meldet bei Cowl und Docks „floating regions“. Stützen trotzdem aus lassen. Schicht für Schicht nachgerechnet: Beim Cowl beginnen nur zwei Stellen von 0,2 mm² frei, je eine Schicht unter der Decke der Magnettasche. Bei den Docks sind es Brücken, dazu beim Dock mit hinterer Platte ein 0,1 mm schmaler Streifen.
+- Rand am Schlitten und an den Stopfen sauber entfernen, sonst klemmen sie.
+
+## Wenn es nicht passt
+
+| Beobachtung | Ändern |
+|---|---|
+| Magnete und Stopfen gehen zu streng | in HT 1 X-Y-Lochkompensation 0,05 mm und X-Y-Konturkompensation -0,05 mm (die Taschen sind teils offen), Teststück wiederholen |
+| Magnete fallen durch | dieselben Werte mit umgekehrtem Vorzeichen, Teststück wiederholen |
+| Schlitten klemmt | erst Rand und Naht glätten, dann `Z-Spanner_Schlitten_mehr_Spiel` |
+| Dock-Ecken heben sich | Rand auf 8 mm, länger vorheizen |
+| Unterseiten am Cowl hängen durch | Überhang-Lüfter auf 80 % |
+
+Andere Werte: in `profile_erzeugen.py` ändern, ausführen, neu importieren.
