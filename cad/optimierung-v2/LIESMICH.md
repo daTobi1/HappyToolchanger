@@ -1,6 +1,6 @@
 # Optimierung v2: neues Cowl für die heutigen Mounts
 
-Stand vom 26. Dezember 2026. Alle Werte sind gerechnet. Noch nicht gedruckt und nicht am Drucker getestet, erst an einem Kopf ausprobieren.
+Stand vom 26. Dezember 2026. Alle Werte sind gerechnet. T0 ist einmal gedruckt (27.12.), eingebaut und getestet ist noch nichts.
 
 ![Cowl v2](Bild_Cowl_v2.png)
 
@@ -21,6 +21,10 @@ Material ABS oder ASA. `Druckkopf_v2_T0/T1` (STEP und SolidCraft, nur auf dem PC
 
 - **Leitbleche im vorderen Ringkanal:** Vier kleine Bleche drehen die Luft zum Schlitz hin und stützen beim Druck die Rückwand des Kanals und die Schlitzkante. Die Kühlung ändert sich dadurch kaum.
 - **Leitstege in den Seitenkanälen:** Ihre freien Enden sitzen jetzt auf einem 0,8 mm dünnen Pfosten. Ohne ihn (Cowl v1) fangen sie 5,6 mm lang nur einseitig gehalten in der Luft an.
+
+## Korrektur vom 28. Dezember 2026: Spalt im Kanalboden geschlossen
+
+Beim ersten gedruckten Cowl T0 waren unten im vorderen Teil zwei Schlitze zu sehen, die gerade nach unten bliesen. Sie waren nicht gewollt: Zwischen dem Boden des Ringkanals und dem Boden des Seitenkanals blieben 0,35 bis 0,65 mm offen, auf rund 10 mm Länge je Seite. Bei `Cowl_v2_T0` bis `T5` ist der Spalt jetzt zu (`quellen/spalt_zu.py`), sonst ist die Form unverändert. Offen bleibt der gewollte Austritt dahinter. Die Kühlwerte unten sind danach nicht neu gerechnet. Die Cowls von v1 und die SolidCraft-Modelle haben den Spalt noch.
 
 ## Drucken ohne Stützen
 
