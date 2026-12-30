@@ -2,6 +2,8 @@
 
 Stand vom 30. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, gedruckt ist davon noch nichts.
 
+![Explosionszeichnung](Explosion_v3.png)
+
 ![Änderungen v3](Bild_v3.png)
 
 Grundlage sind das korrigierte Cowl v2 und die Mounts, wie sie heute am Drucker sind. Orange im Bild ist das Neue.
