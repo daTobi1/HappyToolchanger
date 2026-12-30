@@ -28,6 +28,8 @@ Bisher sitzt der Kopf der M3-Spannschraube direkt über der Rolle und ist nur sc
 ABS oder ASA, 4 Wände, 40 % Füllung, ohne Stütze. Die STL liegen richtig: Gehäuse auf der Vorderseite, Schlitten auf der Rückseite. Erst eine Ecke drucken und den Schlitten probieren, er soll ohne Wackeln von selbst gleiten.
 
 ## Normteile je Ecke
+Stückliste für beide Drucker mit Einkaufsliste: `STUECKLISTE.md`.
+
 - 1x Sechskantschraube M4x20 mit Gewinde bis zum Kopf (DIN 933 / ISO 4017), 1x Scheibe M4 (9 mm), 1x Stoppmutter M4 (DIN 985)
 - 1x Zylinderstift 5x28 als Achse. Eine Schraube als Achse passt nicht, ihr Kopf würde im Gehäuse klemmen.
 - 2x M5x16 Linsenkopf in die vorhandenen Nutensteine (auf 35,2 mm Abstand schieben)

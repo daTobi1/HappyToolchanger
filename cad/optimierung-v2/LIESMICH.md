@@ -2,6 +2,8 @@
 
 Stand vom 26. Dezember 2026. Alle Werte sind gerechnet. T0 ist gedruckt (28.12., korrigierte Form, sauber), eingebaut und getestet ist noch nichts.
 
+> **Neuer Stand:** `../optimierung-v3` ergänzt am Cowl die Kabelführung für den Frontlüfter. Cowl v3 nur zusammen mit dem Hotend-Mount v3 verwenden.
+
 ![Cowl v2](Bild_Cowl_v2.png)
 
 Geschlossene Front, Frontlüfter von hinten und Ringkanal um die Düse wie bei `optimierung-v1`. Hotend-Mount, Orbiter-Mount, 5-mm-Spacer, Hotend und Backplate bleiben, wie sie heute am Drucker sind. Neu gedruckt werden nur das Cowl und die Magnet-Stopfen.
