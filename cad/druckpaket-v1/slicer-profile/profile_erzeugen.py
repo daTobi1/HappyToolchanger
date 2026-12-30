@@ -98,7 +98,8 @@ PROZESSE = {
     },
     # Winzige Teile mit Quetschrippen, voll gedruckt
     "HT 3 Magnet-Stopfen": {
-        "brim_width": "3",
+        # Ohne Rand, sonst klemmen Reste an den Quetschrippen (28.12.2026 so gedruckt)
+        "brim_type": "no_brim",
         "sparse_infill_density": "100%",
         "sparse_infill_pattern": "rectilinear",
         "initial_layer_speed": "25",
@@ -161,29 +162,33 @@ LUEFTER = {
     "slow_down_layer_time": "12",
     "slow_down_min_speed": "15",
 }
+OHNE_LUEFTER = {
+    "fan_min_speed": "0",
+    "fan_max_speed": "0",
+    "overhang_fan_speed": "30",
+    "overhang_fan_threshold": "95%",
+    "slow_down_layer_time": "15",
+    "slow_down_min_speed": "20",
+}
+# Werte vom gelungenen Cowl T0 (28.12.2026, 350er)
+ERPROBT = {
+    "nozzle_temperature": "255",
+    "nozzle_temperature_initial_layer": "255",
+    **{k: "105" for k in FILAMENT_BASIS if "plate_temp" in k},
+    # Gegen Faeden in den Fenstern des Ringkanals
+    "filament_retraction_length": "1",
+    "filament_retract_before_wipe": "70%",
+    "filament_z_hop": "0.2",
+}
 FILAMENTE = {
-    # Fuer HT 1, Werte vom gelungenen Cowl T0 (28.12.2026)
-    "SUNLU ABS HT-Cowl": {
-        **LUEFTER,
-        "nozzle_temperature": "255",
-        "nozzle_temperature_initial_layer": "255",
-        **{k: "105" for k in FILAMENT_BASIS if "plate_temp" in k},
-        # Gegen Faeden in den Fenstern des Ringkanals
-        "filament_retraction_length": "1",
-        "filament_retract_before_wipe": "70%",
-        "filament_z_hop": "0.2",
-    },
-    # Fuer HT 3
+    # Fuer HT 1 und HT 3
+    "SUNLU ABS HT-Cowl": {**LUEFTER, **ERPROBT},
+    # Fuer HT 2
+    "SUNLU ABS HT-Dock": {**OHNE_LUEFTER, **ERPROBT},
+    # Heissere Werte wie im vorhandenen Profil "SUNLU ABS - Weiß"
     "SUNLU ABS HT-Teile Luefter": LUEFTER,
-    # Fuer HT 2 und HT 4: Luefter aus, nur an Bruecken 30 %
-    "SUNLU ABS HT-Teile ohne Luefter": {
-        "fan_min_speed": "0",
-        "fan_max_speed": "0",
-        "overhang_fan_speed": "30",
-        "overhang_fan_threshold": "95%",
-        "slow_down_layer_time": "15",
-        "slow_down_min_speed": "20",
-    },
+    # Fuer HT 4: Luefter aus, nur an Bruecken 30 %
+    "SUNLU ABS HT-Teile ohne Luefter": OHNE_LUEFTER,
 }
 
 
@@ -222,7 +227,7 @@ def main():
             dateien.append(ziel)
     with zipfile.ZipFile(HIER / "Orca_Profile_HT-Teile.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for d in dateien:
-            z.writestr(zipfile.ZipInfo(d.name, (2026, 12, 28, 0, 0, 0)), d.read_bytes())
+            z.writestr(zipfile.ZipInfo(d.name, (2026, 12, 30, 0, 0, 0)), d.read_bytes())
 
 
 if __name__ == "__main__":
