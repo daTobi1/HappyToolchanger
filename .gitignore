@@ -53,6 +53,7 @@ docs/backups/
 !/cad/leichtbau-analyse/
 !/cad/druckpaket-v*/
 !/cad/z-riemenspanner-v*/
+!/cad/leitblech-pruefung/
 /cad/original/*.step
 /cad/original/*.sc
 /cad/neu/Voron*_StealthChanger.*
