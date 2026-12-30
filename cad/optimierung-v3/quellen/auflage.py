@@ -8,9 +8,9 @@ DY,DZ=14.07,7.34-LUFT           # Shuttle -> Druckkopf
 D0=5.67                          # Auflageebene heute
 D=round(-(2.84-N.y*DY+.5*DZ),3)  # neue Ebene = Flaeche am Shuttle
 WEB=.50; REL=.15                 # Haut vor dem Magneten, Freistellung zum Shuttle-Magneten
-TM=.5*(-17.52+DY)+T_.z*(-24.67+DZ)  # Magnetmitte auf der Schraege
+TM=.5*(-17.52+DY)+T_.z*(-24.67+7.14)  # Magnetmitte auf der Schraege
 XM=17.51; OBEN=-13.0; UNTEN=-23.45
-B=3.075; TT=3.15; NECK=5.8
+B=3.075; TT=3.15; NECK=float(os.environ.get('NECK','5.8'))   # Klemmweite der Magnettasche, siehe Magnet_Teststueck
 val=lambda x,d,t:V(x,0,0)+N*d+T_*t
 def quader(x0,x1,d0,d1,t0,t1): # Quader im schraegen System
     p=cq.Plane(origin=val(x0,d0,t0),xDir=(1,0,0),normal=T_)   # yDir = T x X
@@ -34,6 +34,7 @@ def seite(k,s):
     a=quader(12.37,22.36,2.0,D,UNTEN,OBEN)
     a=a.cut(kasten(0,30,-1.5,20,-30,0))                                    # nach hinten hoechstens wie noetig (Schraubenkoepfe am Shuttle)
     k=k.fuse(sp(f.intersect(HUELLE),s)).fuse(sp(a,s))
+    if D<D0+.02: k=k.cut(sp(quader(12.2,22.6,D,D+1.5,-24.0,OBEN+.6),s))        # heutige Auflage steht weiter vor: abtragen
     k=k.cut(sp(tasche(),s)).cut(sp(cq.Solid.makeCylinder(3.5,REL+1,val(XM,D-REL,TM),N),s))
     return k
 HUELLE=None
