@@ -40,6 +40,7 @@ def seite(k,s):
 YM,Z0,HAUT=-5.45,14.7,.4      # mittlerer Magnet: Achse z, Unterkante Gehaeuse, Haut zum Shuttle-Magneten
 def mitte(k): # Original: Tasche 6,0 mm nach unten offen, Magnet mit Senkloch angeschraubt. Neu: Magnet ohne Loch von hinten einschieben, Haut haelt ihn gegen den Zug nach unten
     f=cq.Solid.makeCylinder(3.42,3.6,V(0,YM,Z0)).fuse(kasten(-3.0,3.0,YM,-1.65,Z0,17.9))
+    f=f.fuse(cq.Solid.makeCylinder(1.2,9.0,V(0,YM,17.6)))   # altes Schraubloch darueber fuellen, sonst bleibt ein eingeschlossener Hohlraum
     n=NECK/2; u=[(-B,0),(-B,.55),(-n,1.0),(-B,2.2),(-B,6),(B,6),(B,2.2),(n,1.0),(B,.55),(B,0)]
     c=cq.Workplane('XY',origin=(0,YM,Z0+HAUT)).polyline(u).close().extrude(TT).val().fuse(cq.Solid.makeCylinder(B,TT,V(0,YM,Z0+HAUT)))
     return k.fuse(f).cut(c)
