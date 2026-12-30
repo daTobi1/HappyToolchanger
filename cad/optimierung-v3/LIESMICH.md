@@ -97,6 +97,10 @@ Die Spalte gelten für ein maßhaltig gedrucktes Teil. Ein negativer Wert heißt
 
 Klemmt der Magnet zu fest oder zu locker, ist das unabhängig von der Stufe. Dann zuerst `../optimierung-v1/Magnet_Teststueck` drucken und die Klemmweite als `NECK` (Standard 5,8 mm) beim Erzeugen angeben. Andere Stufen gehen über `LUFT`, siehe `VAR` in `quellen/auflage_teile.py`.
 
+**Mittlerer Magnet oben:** Im Original ist die Tasche 6,0 mm weit, nach unten zum Shuttle offen und hat ein Schraubloch für einen Magneten mit Senkloch. In allen fünf Stufen ist sie jetzt 6,15 mm weit für einen normalen Magneten 6x3 ohne Loch. Er wird **von hinten** eingeschoben und rastet hinter zwei Nasen ein (5,8 mm). Nach unten hält ihn eine 0,4 mm dünne Haut, denn dorthin zieht der Shuttle-Magnet. Schraube, Kleber und Stopfen braucht es nicht. Der Abstand zum Shuttle-Magneten ist im CAD rund 0,7 statt 0,4 mm, die Haltekraft dort also etwas kleiner. Polung: Er muss den Shuttle-Magneten anziehen.
+
+![Mittlere Tasche](magnet-auflage/Mittlere_Tasche.png)
+
 - Drucken: gleiche Lage und gleiches Profil wie die Backplate. **In den Magnettaschen keine Stützen.** Die 0,5 mm dünne Haut vor dem Magneten baut sich mit 0,15 mm Versatz je Schicht auf und überbrückt dabei 5,8 mm.
 - Nach dem Umbau Z-Offsets, Tap und Andocken neu prüfen. Sitz und Haltekraft können sich ändern.
 - Geprüft im CAD: alle fünf Körper gültig, Netze geschlossen, Auflageflächen am STL gemessen genau 0,1 mm auseinander. Überschneidung mit dem Shuttle und Magnetweg sind am Entwurf mit Nennmaß geprüft, die Überhänge an den Stufen 0 und 4 und am Nennmaß. Das Shuttle-Modell stammt aus der Community, der echte Sitz zeigt sich erst am Probestück.

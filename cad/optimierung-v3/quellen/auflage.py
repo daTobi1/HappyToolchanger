@@ -37,6 +37,12 @@ def seite(k,s):
     if D<D0+.02: k=k.cut(sp(quader(12.2,22.6,D,D+1.5,-24.0,OBEN+.6),s))        # heutige Auflage steht weiter vor: abtragen
     k=k.cut(sp(tasche(),s)).cut(sp(cq.Solid.makeCylinder(3.5,REL+1,val(XM,D-REL,TM),N),s))
     return k
+YM,Z0,HAUT=-5.45,14.7,.4      # mittlerer Magnet: Achse z, Unterkante Gehaeuse, Haut zum Shuttle-Magneten
+def mitte(k): # Original: Tasche 6,0 mm nach unten offen, Magnet mit Senkloch angeschraubt. Neu: Magnet ohne Loch von hinten einschieben, Haut haelt ihn gegen den Zug nach unten
+    f=cq.Solid.makeCylinder(3.42,3.6,V(0,YM,Z0)).fuse(kasten(-3.0,3.0,YM,-1.65,Z0,17.9))
+    n=NECK/2; u=[(-B,0),(-B,.55),(-n,1.0),(-B,2.2),(-B,6),(B,6),(B,2.2),(n,1.0),(B,.55),(B,0)]
+    c=cq.Workplane('XY',origin=(0,YM,Z0+HAUT)).polyline(u).close().extrude(TT).val().fuse(cq.Solid.makeCylinder(B,TT,V(0,YM,Z0+HAUT)))
+    return k.fuse(f).cut(c)
 HUELLE=None
 def stopfen(): # Einschub entlang T; lokal wie sicher.py/flach
     pl=cq.Plane(origin=val(XM,DM0+.075,TM),xDir=T_,normal=N); h0,h1=2.25,OBEN-TM-.05
@@ -52,6 +58,6 @@ if __name__=='__main__':
     HUELLE=cq.Workplane('YZ').polyline([(-7.5,-8.9),(-10.55,-10.6),(-13.5,-12.3),(-13.5,-24),(-6,-24),(-1.5,-14)]).close().extrude(30).val()
     print('D',D,'TM',round(TM,3),'Tasche d',round(DM0,2),round(DM1,2),'Stopfenlaenge',round(OBEN-TM-.05-2.25,2))
     for s in(1,-1): k=seite(k,s)
-    k=max(k.Solids(),key=lambda q:q.Volume())
+    k=mitte(k); k=max(k.Solids(),key=lambda q:q.Volume())
     print('Volumen',round(v0),round(k.Volume()),'Koerper',len(k.Solids()),'Schalen',len(k.Shells()),'gueltig',BRepCheck_Analyzer(k.wrapped).IsValid())
     k.exportBrep(out+'.brep'); cq.exporters.export(cq.Workplane(obj=k),out+'.step'); stopfen().exportBrep(out+'_stopfen.brep')
