@@ -1,0 +1,161 @@
+# Home Assistant: Drucker vorheizen (Voron 250 und Voron 350)
+# Sicherung der in HA angelegten Objekte. HA liest diese Datei nicht ein.
+#
+# Karte:    Dashboard "Grundriss Tablet", Seiten Voron 350 und Voron 250:
+#           Abschnitt "Vorheizen" rechts neben "Bett & Druck"
+#           ("Gerät vorheizen", "Vorheizzeit", "Betttemperatur")
+# Helfer je Drucker (X = 250 / 350):
+#   input_number.voron_X_vorheizzeit         5-180 min, Schritt 5, Standard 30
+#   input_number.voron_X_vorheiztemperatur   40-110 °C, Schritt 5, Standard 105
+#                                            (Klipper max_temp Bett = 115)
+#   timer.voron_X_vorheizen                  30 min, wird nach HA-Neustart fortgesetzt
+#
+# "leerlauf" muss zu [idle_timeout] in configs/X/printer.cfg passen.
+
+script:
+  voron_vorheizen:
+    alias: "Voron: Vorheizen"
+    icon: mdi:heat-wave
+    mode: parallel
+    max: 6
+    fields:
+      drucker:
+        name: Drucker
+        required: true
+        selector: {select: {options: [{label: Voron 250, value: voron_250}, {label: Voron 350, value: voron_350}]}}
+      aktion:
+        name: Aktion
+        required: true
+        selector: {select: {options: [{label: Start, value: start}, {label: Stopp, value: stopp}, {label: Fertig (Zeit abgelaufen), value: fertig}, {label: Druck übernimmt, value: druck}]}}
+    sequence:
+      - variables:
+          geraete: {voron_250: e16faba91c4ce3b00b173df394d74ad5, voron_350: cb6abbe9d134cc67528f8fab7a0cbc93}
+          leerlauf: {voron_250: 600, voron_350: 1800}
+      - if:
+          - condition: template
+            value_template: "{{ drucker not in geraete or aktion not in ['start', 'stopp', 'fertig', 'druck'] }}"
+        then:
+          - stop: Ungültiger Drucker oder Aktion
+            error: true
+      - variables:
+          name: "{{ drucker | replace('voron_', 'Voron ') }}"
+          minuten: "{{ states('input_number.' ~ drucker ~ '_vorheizzeit') | int(30) }}"
+          temp: "{{ states('input_number.' ~ drucker ~ '_vorheiztemperatur') | int(105) }}"
+          bett: "number.{{ drucker }}_bed_target"
+          filter: "switch.{{ drucker }}_output_pin_nevermore"
+          zeit: "timer.{{ drucker }}_vorheizen"
+          druckstatus_id: "sensor.{{ drucker }}_current_print_state"
+          tag: "{{ drucker }}_vorheizen"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ aktion == 'start' }}"
+            sequence:
+              - if:
+                  - condition: template
+                    value_template: "{{ states('sensor.' ~ drucker ~ '_printer_state') != 'ready' or states(druckstatus_id) in ['printing', 'paused'] }}"
+                then:
+                  - action: script.voron_meldung
+                    data:
+                      titel: "{{ name }}: Vorheizen nicht möglich"
+                      nachricht: "Drucker ist aus, nicht bereit oder druckt gerade (Status: {{ states('sensor.' ~ drucker ~ '_printer_state') }}, Druck: {{ states(druckstatus_id) }})."
+                      tag: "{{ tag }}"
+                  - stop: Drucker nicht bereit
+              # Klipper-Timeout 10 min länger als die Vorheizzeit: Klipper schaltet
+              # das Bett auch dann ab, wenn Home Assistant ausfällt.
+              - action: moonraker.send_gcode
+                data:
+                  device_id: "{{ geraete[drucker] }}"
+                  gcode: "SET_IDLE_TIMEOUT TIMEOUT={{ minuten * 60 + 600 }}"
+                  wait: true
+              # Filter-Nachlauf eines vorigen Drucks verwerfen
+              - action: moonraker.send_gcode
+                data:
+                  device_id: "{{ geraete[drucker] }}"
+                  gcode: UPDATE_DELAYED_GCODE ID=STOP_NEVERMORE DURATION=0
+                  wait: true
+              # Timer vor der Heizung: nie heizen ohne laufende Abschaltzeit
+              - action: timer.start
+                target: {entity_id: "{{ zeit }}"}
+                data: {duration: "{{ minuten * 60 }}"}
+              - action: switch.turn_on
+                target: {entity_id: "{{ filter }}"}
+              - action: number.set_value
+                target: {entity_id: "{{ bett }}"}
+                data: {value: "{{ temp }}"}
+          - conditions:
+              - condition: template
+                value_template: "{{ aktion == 'druck' }}"
+            sequence:
+              - action: timer.cancel
+                target: {entity_id: "{{ zeit }}"}
+              - action: moonraker.send_gcode
+                continue_on_error: true
+                data:
+                  device_id: "{{ geraete[drucker] }}"
+                  gcode: "SET_IDLE_TIMEOUT TIMEOUT={{ leerlauf[drucker] }}"
+                  wait: false
+        default:
+          # Frischer Druckstatus, damit ein gerade gestarteter Druck nicht abgekühlt wird
+          - action: homeassistant.update_entity
+            continue_on_error: true
+            data: {entity_id: ["{{ druckstatus_id }}"]}
+          - if:
+              - condition: template
+                value_template: "{{ states(druckstatus_id) not in ['printing', 'paused'] }}"
+            then:
+              - action: number.set_value
+                target: {entity_id: "{{ bett }}"}
+                data: {value: 0}
+              - action: switch.turn_off
+                continue_on_error: true
+                target: {entity_id: "{{ filter }}"}
+          - action: timer.cancel
+            target: {entity_id: "{{ zeit }}"}
+          - action: moonraker.send_gcode
+            continue_on_error: true
+            data:
+              device_id: "{{ geraete[drucker] }}"
+              gcode: "SET_IDLE_TIMEOUT TIMEOUT={{ leerlauf[drucker] }}"
+              wait: false
+          - if:
+              - condition: template
+                value_template: "{{ aktion == 'fertig' and states(druckstatus_id) not in ['printing', 'paused'] }}"
+            then:
+              - action: script.voron_meldung
+                data:
+                  titel: "{{ name }}: Vorheizen beendet"
+                  nachricht: "Die Vorheizzeit ist abgelaufen. Bett ({{ states('sensor.' ~ drucker ~ '_bed_temperature') | round(0, default='?') }} °C) und Nevermore-Filter sind jetzt aus."
+                  tag: "{{ tag }}"
+
+automation:
+  - alias: "Voron: Vorheizen beenden"
+    mode: parallel
+    max: 10
+    triggers:
+      - {trigger: timer.finished, target: {entity_id: timer.voron_350_vorheizen}, id: fertig_350}
+      - {trigger: timer.finished, target: {entity_id: timer.voron_250_vorheizen}, id: fertig_250}
+      - {trigger: state, entity_id: sensor.voron_350_current_print_state, to: printing, id: druck_350}
+      - {trigger: state, entity_id: sensor.voron_250_current_print_state, to: printing, id: druck_250}
+      - {trigger: state, entity_id: switch.keller_voron_350, to: "off", id: aus_350}
+      - {trigger: state, entity_id: sensor.voron_350_printer_state, to: [startup, shutdown, error], id: aus_350}
+      - {trigger: state, entity_id: switch.keller_voron_250, to: "off", id: aus_250}
+      - {trigger: state, entity_id: sensor.voron_250_printer_state, to: [startup, shutdown, error], id: aus_250}
+    actions:
+      - choose:
+          - conditions: [{condition: trigger, id: fertig_350}]
+            sequence: [{action: script.voron_vorheizen, data: {drucker: voron_350, aktion: fertig}}]
+          - conditions: [{condition: trigger, id: fertig_250}]
+            sequence: [{action: script.voron_vorheizen, data: {drucker: voron_250, aktion: fertig}}]
+          - conditions:
+              - {condition: trigger, id: druck_350}
+              - {condition: state, entity_id: timer.voron_350_vorheizen, state: active}
+            sequence: [{action: script.voron_vorheizen, data: {drucker: voron_350, aktion: druck}}]
+          - conditions:
+              - {condition: trigger, id: druck_250}
+              - {condition: state, entity_id: timer.voron_250_vorheizen, state: active}
+            sequence: [{action: script.voron_vorheizen, data: {drucker: voron_250, aktion: druck}}]
+          - conditions: [{condition: trigger, id: aus_350}]
+            sequence: [{action: timer.cancel, target: {entity_id: timer.voron_350_vorheizen}}]
+          - conditions: [{condition: trigger, id: aus_250}]
+            sequence: [{action: timer.cancel, target: {entity_id: timer.voron_250_vorheizen}}]
