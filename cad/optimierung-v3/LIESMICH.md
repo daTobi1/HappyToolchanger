@@ -26,6 +26,8 @@ Unverändert: 5-mm-Spacer, Hotend, Lüfter, Magnete und Magnet-Stopfen (`../opti
 
 ## Kabel des Frontlüfters
 
+![Kabelweg](Kabel_v3.png)
+
 1. Den Lüfter so drehen, dass das Kabel oben herauskommt, von vorne gesehen links.
 2. Lüfter einschieben, Kabel von oben in die Rinne legen. Zwei Paar kleine Nasen halten es.
 3. Hotend mit Mount von hinten einschieben. Das Kabel läuft durch den Kanal im Mount nach hinten und dort seitlich durch den oberen Kanal der Backplate.
