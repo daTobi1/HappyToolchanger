@@ -14,6 +14,9 @@ Grundlage sind das korrigierte Cowl v2 und die Mounts, wie sie heute am Drucker 
 | `Hotend_Mount_v3_T0`, `Hotend_Mount_v3_T1-T5` | je Kopf 1 | Kabelkanal passend zur Rinne |
 | `Orbiter_Mount_v3_T0`, `Orbiter_Mount_v3_T1-T5` | je Kopf 1 | Schraubenköpfe sitzen tiefer, damit 15 mm Gewinde reichen |
 | `Backplate_v3` | je Kopf 1 | oberer Kabelkanal 5,0 statt 2,5 mm breit |
+| `Backplate_v3_Magnetauflage` | je Kopf 1, statt `Backplate_v3` | wie `Backplate_v3`, dazu feste Auflage auf dem CNC-Shuttle mit Magneten statt Stellschrauben |
+| `Magnet_Stopfen_Auflage_1_Backplate` | je Backplate 1 (zwei Stopfen) | sichern die Magnete der Auflage |
+| `Auflage_Probestuecke` | 1 Mal, zuerst | drei Stufen zum Testen am Shuttle |
 
 Unverändert: 5-mm-Spacer, Hotend, Lüfter, Magnete und Magnet-Stopfen (`../optimierung-v2/Magnet_Sicherungen_1_Cowl.stl`).
 
@@ -55,6 +58,32 @@ Material und Profil wie beim Cowl v2 (`../druckpaket-v1/slicer-profile/LIESMICH.
 - Alle STL sind geschlossen. Bei den Cowls wurden dafür kleine Netzlöcher aus dem Export gefüllt.
 - Das STEP der Backplate hat eine ungenaue Kante, die schon im Original steckt. Das STL ist davon nicht betroffen.
 - Das Lüfterkabel selbst ist nicht modelliert. Festigkeit und Kühlung sind nicht neu gerechnet.
+
+## Backplate mit Magnet-Auflage
+
+![Schnitt](../entwurf-backplate-auflage/Schnitt_heute_und_Entwurf.png)
+
+Die beiden Stellschrauben unten entfallen. Die Backplate liegt mit zwei schrägen Flächen fest auf dem CNC-Shuttle, je Seite sitzt ein Magnet 6x3 dahinter. Die Auflage hält den Kopf 0,2 mm über den oberen Buchsen, das ist der am Drucker gemessene Spalt.
+
+**Zuerst die Probestücke drucken**, denn ohne Schrauben lässt sich später nichts nachstellen:
+
+![Probestücke](Auflage_Probestuecke.png)
+
+| Punkte | Auflage | Spalt an der unteren Buchse (CAD) |
+|---|---|---|
+| 1 | 0,1 mm dünner | 0,13 mm |
+| 2 | wie `Backplate_v3_Magnetauflage` | 0,33 mm |
+| 3 | 0,1 mm dicker | 0,53 mm |
+
+1. An einem gut eingestellten Kopf den Spalt an der unteren Buchse messen.
+2. Unteren Zapfen in das Probestück schrauben, in jede Tasche von oben einen Magneten schieben, bis er einrastet. Er muss den Magneten im Shuttle anziehen.
+3. Probestück ans Shuttle setzen. Beide Auflagen müssen ohne Lichtspalt und ohne Kippeln anliegen, und der Spalt unten soll dem Wert aus Schritt 1 entsprechen.
+4. Passt Stück 2, `Backplate_v3_Magnetauflage` drucken. Sonst `LUFT` in `quellen/auflage.py` ändern (0,0 / 0,2 / 0,4 für Stück 1 / 2 / 3) und neu erzeugen.
+
+- Drucken: gleiche Lage und gleiches Profil wie die Backplate. **In den Magnettaschen keine Stützen.** Die 0,5 mm dünne Haut vor dem Magneten baut sich mit 0,15 mm Versatz je Schicht auf und überbrückt dabei 5,8 mm.
+- Nach dem Umbau Z-Offsets, Tap und Andocken neu prüfen. Sitz und Haltekraft können sich ändern.
+- Geprüft im CAD: Körper gültig, Netze geschlossen, Auflage ohne Überschneidung, Magnetweg frei. Das Shuttle-Modell stammt aus der Community, der echte Sitz zeigt sich erst am Probestück.
+- Noch nicht in den Druckermodellen unten enthalten.
 
 ## Ganzer Drucker (SolidCraft)
 

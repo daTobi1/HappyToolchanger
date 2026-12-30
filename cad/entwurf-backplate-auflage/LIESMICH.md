@@ -1,6 +1,6 @@
 # Entwurf: Backplate mit passgenauer Auflage und Magneten
 
-Stand 30. Dezember 2026. **Nur ein Entwurf zum Ansehen**, nicht gedruckt, nicht in `cad/optimiert` oder `optimierung-v3` eingebaut.
+Stand 30. Dezember 2026. Freigegeben und übernommen als `../optimierung-v3/Backplate_v3_Magnetauflage`. Dieser Ordner zeigt den Entwurf ohne den breiteren Kabelkanal, nicht drucken.
 
 ![Schnitt](Schnitt_heute_und_Entwurf.png)
 
