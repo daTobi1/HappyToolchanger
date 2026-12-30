@@ -3,6 +3,8 @@
 Stand 26. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, noch nichts gedruckt.
 **Erst einen Kopf und ein Dock drucken und ausprobieren, dann den Rest.**
 
+> **Seit 30. Dezember 2026 gibt es Druckkopfteile v3** in `../optimierung-v3`: Kabelführung für den Frontlüfter, breiterer Kabelkanal in der Backplate, Orbiter-Mount für Schrauben mit 15 mm Gewinde. Für neue Köpfe Cowl, Hotend-Mount, Orbiter-Mount und Backplate von dort drucken, statt `druckkopf/Cowl_v2_T0` bis `T5`. Magnet-Stopfen und Dock bleiben wie hier.
+
 Das Paket enthält die empfohlenen Stände:
 
 - **Druckkopf:** Cowl aus `optimierung-v2` (geschlossene Front, Frontlüfter von hinten, Ringkanal um die Düse, Magnete nachträglich). Es passt zu den heutigen Mounts. Hotend-Mount, Orbiter-Mount, Spacer, Backplate und SHT36-Halter bleiben, wie sie sind.
