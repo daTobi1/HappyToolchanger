@@ -3,7 +3,7 @@
 Stand 26. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, noch nichts gedruckt.
 **Erst einen Kopf und ein Dock drucken und ausprobieren, dann den Rest.**
 
-> **Seit 30. Dezember 2026 gibt es Druckkopfteile v3** in `../optimierung-v3`: Kabelführung für den Frontlüfter, breiterer Kabelkanal in der Backplate, Orbiter-Mount für Schrauben mit 15 mm Gewinde. Für neue Köpfe Cowl, Hotend-Mount, Orbiter-Mount und Backplate von dort drucken, statt `druckkopf/Cowl_v2_T0` bis `T5`. Magnet-Stopfen und Dock bleiben wie hier. Ohne Stellschrauben am Shuttle: `magnet-auflage/Backplate_v3_Magnetauflage_…` statt `Backplate_v3`, dazu je Kopf 2 weitere Magnete 6x3 und zwei Stopfen. Davor `magnet-auflage/Auflage_Probestuecke` drucken und die passende von fünf Stufen auswählen.
+> **Seit 30. Dezember 2026 gibt es Druckkopfteile v3** in `../optimierung-v3`: Kabelführung für den Frontlüfter, breiterer Kabelkanal in der Backplate, Orbiter-Mount für Schrauben mit 15 mm Gewinde. Für neue Köpfe Cowl, Hotend-Mount, Orbiter-Mount und Backplate von dort drucken, statt `druckkopf/Cowl_v2_T0` bis `T5`. Magnet-Stopfen und Dock bleiben wie hier. Ohne Stellschrauben am Shuttle: `magnet-auflage/Backplate_v3_Magnetauflage_…` statt `Backplate_v3`, dazu je Kopf 2 weitere Magnete 6x3 und zwei Stopfen. Davor `magnet-auflage/Auflage_Probestuecke` drucken und die passende von fünf Stufen auswählen. Für den 350er und 250er ist Stufe 2 vorgesehen (`Backplate_v3_Magnetauflage_2_Punkte`).
 
 Das Paket enthält die empfohlenen Stände:
 
