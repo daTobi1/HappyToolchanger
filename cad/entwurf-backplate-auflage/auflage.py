@@ -3,7 +3,7 @@ Koordinaten wie Druckkopf-Modell: x quer, y nach hinten, z hoch. Auflageebene: n
 import cadquery as cq,sys,math
 from OCP.BRepCheck import BRepCheck_Analyzer
 V=cq.Vector; N=V(0,math.sqrt(3)/2,-.5); T_=V(0,.5,math.sqrt(3)/2)
-LUFT=.40      # Luft zwischen Zapfenaufnahme und Buchse, wenn die Auflage traegt
+LUFT=.20      # gemessen am Drucker (30.12.2026): Luft zwischen Zapfenaufnahme und Buchse, wenn die Auflage traegt
 DY,DZ=14.07,7.34-LUFT           # Shuttle -> Druckkopf
 D0=5.67                          # Auflageebene heute
 D=round(-(2.84-N.y*DY+.5*DZ),3)  # neue Ebene = Flaeche am Shuttle
@@ -26,7 +26,7 @@ def tasche():
     return cq.Workplane(pl).polyline(u).close().extrude(TT).val().fuse(cq.Workplane(pl).circle(B).extrude(TT).val())
 def seite(k,s):
     # 1. alte Bohrung, Senkung und Kegel fuellen
-    f=cq.Solid.makeCylinder(3.4,3.2+3.2,val(XM-.1,-.6,-16.68),N)            # Senkung und Kegel (bis d 5,8)
+    f=cq.Solid.makeCylinder(3.4,D-.05+.6,val(XM-.1,-.6,-16.68),N)            # Senkung und Kegel, endet unter der Auflageflaeche
     f=f.fuse(cq.Solid.makeCylinder(1.6,4.6,val(XM-.1,-4.2,-16.68),N)) 
     f=f.fuse(kasten(XM-.1-3.4,XM-.1+3.4,-8.6,-7.4,-18.2,-12.6))
     # vorn nicht ueber die bestehende Form hinaus: Fuellung nur hinter der Schraege bzw. innerhalb der Platte

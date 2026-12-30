@@ -15,12 +15,12 @@ Stand 30. Dezember 2026. **Nur ein Entwurf zum Ansehen**, nicht gedruckt, nicht 
 
 - Auflage zum Shuttle: Abstand 0,00 mm, keine Überschneidung.
 - Einschubweg des Magneten hinter den Nasen frei. Wände neben der Tasche 1,8 und 2,1 mm.
-- Shuttle senkrecht heraus: Auflage bleibt bis 22 mm Hub überall mindestens 0,5 mm frei.
+- Shuttle senkrecht heraus: Auflage bleibt bis 22 mm Hub überall mindestens 0,6 mm frei (das heutige Teil 0,9 mm).
 - Zugkraft, ideale volle Magnete N42: rund 6,6 N je Paar bei 0,65 mm Abstand. Der Shuttle-Magnet hat ein Loch, real ist es weniger. Die heutige Kraft an den Schrauben ist nicht gemessen.
 
 ## Offen
 
-- Die Auflage hält den Kopf 0,4 mm über den Buchsen (`LUFT` in `auflage.py`). Dieser Wert ist angenommen. Am Drucker messen: Spalt zwischen Buchse und Backplate bei gut eingestellten Schrauben.
+- Die Auflage hält den Kopf 0,2 mm über den oberen Buchsen (`LUFT` in `auflage.py`), so am Drucker gemessen (30.12.2026). Gemessen ist ein Wert, nicht jeder Kopf einzeln.
 - Das Shuttle-Modell stammt aus der Community. Lage der schrägen Flächen und Magnete am echten Teil prüfen.
 - Ohne Schrauben gleicht nichts mehr Drucktoleranzen aus. Vorschlag: Probestück oder Auflagen in 0,1-mm-Stufen drucken.
 - Druckbarkeit der schrägen Haut ist nicht geprüft.
