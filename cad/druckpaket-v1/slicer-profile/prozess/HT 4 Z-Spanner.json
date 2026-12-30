@@ -38,8 +38,7 @@
     "enable_support": "0",
     "skirt_loops": "2",
     "skirt_height": "1",
-    "brim_type": "outer_only",
-    "brim_object_gap": "0.1",
+    "brim_type": "no_brim",
     "default_acceleration": [
         "4000",
         "4000",
@@ -329,7 +328,6 @@
         "10",
         "10"
     ],
-    "brim_width": "3",
     "counterbore_hole_bridging": "partiallybridge",
     "outer_wall_speed": [
         "50",

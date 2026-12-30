@@ -127,7 +127,7 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
   Elefantenfuß ab, damit die Passflächen und die Nase zum Nachbardock stimmen.
 - Einstellungen: 0,2 mm Schichthöhe, 4 Wände, 5 Boden- und Deckschichten, 40 % Füllung, Bett 105 bis 110 °C,
   Kammer 20 bis 30 Minuten vorheizen, Bauteillüfter aus (bei den Brücken höchstens 30 %).
-- Rand (Brim) 5 mm oder Mausohren an den Ecken. Nach dem Druck in der geschlossenen Kammer abkühlen lassen.
+- Ohne Rand (Brim) drucken, so gewünscht. Nach dem Druck in der geschlossenen Kammer abkühlen lassen.
 - Am ehesten verzieht sich das einteilige Dock C: größte Auflage (etwa 71 x 81 mm) und scharfe Außenecken. Neigt der Drucker bei ABS zum Verziehen, ist Variante A sicherer.
 - Beim einteiligen Dock C sind die Innenecken zwischen Rahmenschenkeln und Unterteil mit R4,4 ausgerundet
   (`Dock_Ausrundung.png`). Das macht den Dick-dünn-Übergang weicher und nimmt die Kerbe aus der Ecke.

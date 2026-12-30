@@ -55,8 +55,8 @@ BASIS = {
     "enable_support": "0",
     "skirt_loops": "2",
     "skirt_height": "1",
-    "brim_type": "outer_only",
-    "brim_object_gap": "0.1",
+    # Nie mit Rand drucken (Wunsch vom 30.12.2026)
+    "brim_type": "no_brim",
     "default_acceleration": "4000",
     "initial_layer_acceleration": "500",
     "inner_wall_acceleration": "3000",
@@ -79,8 +79,7 @@ BASIS = {
 PROZESSE = {
     # Duenne Stege, Kanaele ohne Stuetzen, Magnettaschen mit Rastnasen
     "HT 1 Cowl + Magnet-Teststueck": {
-        # Am 28.12.2026 am 350er gedruckt: haelt ohne Rand, langsamere Waende gegen Faeden
-        "brim_type": "no_brim",
+        # Am 28.12.2026 am 350er gedruckt, langsamere Waende gegen Faeden
         "reduce_crossing_wall": "1",
         "outer_wall_speed": "40",
         "inner_wall_speed": "60",
@@ -89,7 +88,6 @@ PROZESSE = {
     },
     # Grosse Auflage, Verzug ist hier das Hauptproblem
     "HT 2 Dock + Haltewinkel": {
-        "brim_width": "5",
         "counterbore_hole_bridging": "partiallybridge",
         "outer_wall_speed": "80",
         "inner_wall_speed": "120",
@@ -98,8 +96,6 @@ PROZESSE = {
     },
     # Winzige Teile mit Quetschrippen, voll gedruckt
     "HT 3 Magnet-Stopfen": {
-        # Ohne Rand, sonst klemmen Reste an den Quetschrippen (28.12.2026 so gedruckt)
-        "brim_type": "no_brim",
         "sparse_infill_density": "100%",
         "sparse_infill_pattern": "rectilinear",
         "initial_layer_speed": "25",
@@ -116,7 +112,6 @@ PROZESSE = {
     },
     # Dauerlast vom Riemen bei Kammertemperatur, 0,12 mm Fuehrungsspiel
     "HT 4 Z-Spanner": {
-        "brim_width": "3",
         # Senkungen der M5 haengen in Drucklage: Decke erst ueberbruecken, dann Loch
         "counterbore_hole_bridging": "partiallybridge",
         "wall_loops": "6",

@@ -30,7 +30,7 @@ Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stütze
 |---|---|---|---|---|
 | Wände | 4 | 4 | 4, voll gefüllt | 6 |
 | Außenwand / Innenwand | 40 / 60 mm/s | 80 / 120 mm/s | 30 / 40 mm/s | 50 / 90 mm/s |
-| Rand (Brim) | ohne | 5 mm | ohne | 3 mm |
+| Rand (Brim) | ohne | ohne | ohne | ohne |
 | Bauteillüfter | 15 bis 40 %, Überhang 60 % | aus, Brücken 30 % | wie Cowl | aus, Brücken 30 % |
 | Schwerpunkt | Kanäle und Magnettaschen ohne Stützen | wenig Verzug | Maßhaltigkeit der Quetschrippen | Festigkeit und Führungsspiel |
 
@@ -48,7 +48,6 @@ Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stütze
 - An den Magnettaschen unten kann das Cowl winzige Löcher haben. Die Wand ist dort nur 0,4 mm dick, also eine Linie. Das ist nur ein Schönheitsfehler. Dicker hieße mehr Abstand zwischen den Magneten und weniger Haltekraft im Dock.
 - STL nicht drehen, sie liegen schon richtig.
 - Orca meldet bei Cowl und Docks „floating regions“. Stützen trotzdem aus lassen. Schicht für Schicht nachgerechnet: Beim Cowl beginnen nur zwei Stellen von 0,2 mm² frei, je eine Schicht unter der Decke der Magnettasche. Bei den Docks sind es Brücken, dazu beim Dock mit hinterer Platte ein 0,1 mm schmaler Streifen.
-- Rand am Schlitten sauber entfernen, sonst klemmt er.
 
 ## Wenn es nicht passt
 
@@ -56,8 +55,8 @@ Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stütze
 |---|---|
 | Magnete und Stopfen gehen zu streng | in HT 1 X-Y-Lochkompensation 0,05 mm und X-Y-Konturkompensation -0,05 mm (die Taschen sind teils offen), Teststück wiederholen |
 | Magnete fallen durch | dieselben Werte mit umgekehrtem Vorzeichen, Teststück wiederholen |
-| Schlitten klemmt | erst Rand und Naht glätten, dann `Z-Spanner_Schlitten_mehr_Spiel` |
-| Dock-Ecken heben sich | Rand auf 8 mm, länger vorheizen |
+| Schlitten klemmt | erst die Naht glätten, dann `Z-Spanner_Schlitten_mehr_Spiel` |
+| Dock-Ecken heben sich | Platte reinigen, länger vorheizen, Tür nach dem Druck zu lassen (kein Rand, Wunsch vom 30.12.2026) |
 | Unterseiten am Cowl hängen durch | Überhang-Lüfter auf 80 % |
 
 Andere Werte: in `profile_erzeugen.py` ändern, ausführen, neu importieren.

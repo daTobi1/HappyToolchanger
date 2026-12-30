@@ -39,7 +39,6 @@
     "skirt_loops": "2",
     "skirt_height": "1",
     "brim_type": "no_brim",
-    "brim_object_gap": "0.1",
     "default_acceleration": [
         "2000",
         "2000",
