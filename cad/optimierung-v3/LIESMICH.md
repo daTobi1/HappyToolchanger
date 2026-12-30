@@ -10,7 +10,7 @@ Grundlage sind das korrigierte Cowl v2 und die Mounts, wie sie heute am Drucker 
 
 | Datei | Anzahl | Was ist neu |
 |---|---|---|
-| `Cowl_v3_T0` bis `T5` | je Kopf 1 | Rinne für das Kabel des Frontlüfters, Schraubenlöcher für den Orbiter-Mount tiefer |
+| `Cowl_v3_T0` bis `T5` | je Kopf 1 | Rinne für das Kabel des Frontlüfters, Schraubenlöcher für den Orbiter-Mount tiefer, Luftkanäle ohne Leitbleche und Leitstege |
 | `Hotend_Mount_v3_T0`, `Hotend_Mount_v3_T1-T5` | je Kopf 1 | Kabelkanal passend zur Rinne |
 | `Orbiter_Mount_v3_T0`, `Orbiter_Mount_v3_T1-T5` | je Kopf 1 | Schraubenköpfe sitzen tiefer, damit 15 mm Gewinde reichen |
 | `Backplate_v3` | je Kopf 1 | oberer Kabelkanal 5,0 statt 2,5 mm breit |
@@ -41,11 +41,20 @@ Platz ist für zwei Einzeladern bis etwa 1,5 mm oder ein rundes Kabel bis 2,4 mm
 
 Die Auflage der Schraubenköpfe liegt 5,9 mm (T1 bis T5) beziehungsweise 4,9 mm (T0) weiter vorne. Mit 15 mm Gewinde greift die Schraube 3,8 mm tief ins Cowl. Die Löcher im Cowl v3 sind nach dem Gewindeteil frei gebohrt, deshalb gehen dort auch Schrauben bis 20 mm.
 
+## Luftkanäle ohne Leitbleche
+
+Die vier Leitbleche im vorderen Ringkanal und die vier seitlichen Leitstege aus dem Cowl v2 sind weg. Der Kühlung brachten sie laut Rechnung nichts Messbares, beim Drucken begannen sie als freie Brücken oder schräge Überhänge. Die obere Schlitzkante ist innen jetzt mit 45 Grad abgeschrägt und trägt sich beim Druck selbst. Rechnung und Zahlen: `../leitblech-pruefung/LIESMICH.md`.
+
+- Außenform, Schlitz und Austrittsöffnungen sind unverändert.
+- Wo die Leitstege saßen, ist die Kanalwand rund 0,1 mm tiefer. Das ist ohne Bedeutung.
+- Der gedruckte Cowl v2 T0 hat die Bleche noch und kann so bleiben.
+
 ## Drucken
 
 Material und Profil wie beim Cowl v2 (`../druckpaket-v1/slicer-profile/LIESMICH.md`). Die STL liegen richtig.
 
 - Cowl und Orbiter-Mount: Vorderseite auf dem Bett, ohne Stützen. Gegenüber vorher kommen keine freien Überhänge dazu.
+- Cowl: Schicht für Schicht mit der Fassung davor verglichen. Es hängt rund ein Sechstel weniger Fläche frei. Neu ist nur ein 0,4 mm breiter Streifen (0,9 mm² je Cowl) an T1 bis T5.
 - Hotend-Mount: Oberseite auf dem Bett, mit Stützen. Der Kabelkanal braucht sie auch, sie sind von der offenen Seite erreichbar.
 - Backplate: Vorderseite auf dem Bett. Der Kanal ist nach unten offen und wird 5 mm überbrückt. Die Überhänge der Backplate sind nicht je Schicht geprüft, vor dem Druck in der Vorschau ansehen.
 
@@ -102,4 +111,4 @@ Nur auf dem PC, wegen der Größe nicht im Repo: `cad\optimiert\Voron350_Optimie
 
 ## Skripte
 
-`quellen/bau.py` erzeugt die Änderungen, `pruef.py` und `kab.py` prüfen, `fin.py` und `fertig.py` schreiben STEP und STL, `einbau.py` baut die Teile in die Druckermodelle ein.
+`quellen/bau.py` erzeugt die Änderungen, `pruef.py` und `kab.py` prüfen, `leit_weg.py` (mit `kanalprofil.py`) entfernt Leitbleche und Leitstege aus den Cowls v3 von Commit d2d0b3af, `vergleich.py` und `sicht.py` vergleichen alt und neu, `fin.py` und `fertig.py` schreiben STEP und STL, `einbau.py` baut die Teile in die Druckermodelle ein.
