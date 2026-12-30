@@ -42,7 +42,7 @@ Fertige OrcaSlicer-Profile je Teil: `slicer-profile/LIESMICH.md`. Grundwerte dar
 
 | Teil | Anzahl | wofür |
 |---|---|---|
-| Magnet 6x3 mm | 8 für das Cowl, 8 für das Dock | wie heute, können aus den alten Teilen übernommen werden |
+| Magnet 6x3 mm | 19: 8 für das Cowl, 8 für das Dock, 3 für die Backplate mit Magnet-Auflage (2 in der Auflage, 1 oben in der Mitte). 350er 114, 250er 76, zusammen 190 | wie heute, können aus den alten Teilen übernommen werden |
 | M3x10 Zylinderkopf | 4 | Haltewinkel an das Dock, schneidet sich in die 2,8-mm-Löcher |
 | M4x10 Linsenkopf mit M4-Nutenstein | 2 | Haltewinkel an die hintere Nut des 2020-Profils |
 | M3x12 Zylinderkopf | 2 | Stellschrauben unter dem Fuß der Backplate, nur beim Dock mit hinterer Platte |
