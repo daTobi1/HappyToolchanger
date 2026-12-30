@@ -74,6 +74,8 @@ Die Schrauben am Druckkopf bleiben die heutigen.
 
 ## Stand der Dock-Dateien
 
+**30.12.2026: Dock C mit Rastnasen für die Magnete.** Dock und Stopfen zusammen aus diesem Stand drucken. Schon gedruckte Docks ohne Nasen bleiben verwendbar, dort halten die Stopfen die Magnete. Vorher erzeugter G-Code enthält die Nasen noch nicht.
+
 Seit dem 26.12. abends: Langlöcher, alte Schraubenbohrungen und offene Kanäle im Dock geschlossen, kein Überhang über 45 Grad mehr, Passzapfen steiler. Dock und Haltewinkel nur zusammen aus diesem Stand drucken. Einzelheiten in `../dock-optimierung-v1/LIESMICH.md`.
 
 ## Ganzer Drucker mit den optimierten Teilen (SolidCraft)

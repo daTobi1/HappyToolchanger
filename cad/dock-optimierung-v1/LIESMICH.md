@@ -93,6 +93,15 @@ Lippe hinten an der Platte bleibt und hält den Fuß gegen Zurückrutschen.
 Alle acht Magnete (6x3 mm) je Dock werden nach dem Druck eingeschoben, kein Druckstopp mehr.
 Zum Druckkopf hin bleibt die dünne geschlossene Haut wie heute.
 
+**Seit 30.12.2026 rasten die Magnete bei Variante C ein**, wie im Cowl und in der Backplate: Am Eingang jeder Tasche
+sitzen zwei kleine Nasen mit 5,8 mm Abstand, dahinter liegt der Magnet frei. Der Stopfen kommt als zweite Sicherung dahinter.
+Alle Taschen sind jetzt 6,15 mm breit (die zwei unten im Rahmen waren 6,10 mm). Variante A ist unverändert, dort halten nur die Stopfen.
+
+![Rastnasen](Dock_Rastnasen.png)
+
+Links Rahmen (Magnet rot, Stopfen grün), rechts Unterteil. Der runde Stopfen ist vorn dünner, damit er an den Nasen vorbeigeht.
+**Zum neuen Dock C die neuen Stopfen drucken.** Die neuen runden Stopfen passen auch in Docks ohne Nasen.
+
 - **Vier Magnete im Unterteil:** von unten in die Bohrung legen, runden Stopfen hinterher drücken.
   Der Stopfen hat drei Quetschrippen und ein 2,5-mm-Loch in der Mitte, damit man ihn mit einer Schraube
   wieder herausziehen kann. Das Profil deckt die Stopfen ab.
@@ -100,7 +109,8 @@ Zum Druckkopf hin bleibt die dünne geschlossene Haut wie heute.
 - **Zwei Magnete unten im Rahmen:** bei A von unten in den Rahmen schieben, Stopfen „unten“ hinterher,
   danach Rahmen auf das Unterteil setzen. Bei C von unten durch das Unterteil schieben, langer Stopfen hinterher.
 - **Polung:** wie beim heutigen Dock. Vor dem Eindrücken der Stopfen mit einem Druckkopf prüfen, dass jeder
-  Magnet anzieht. Die Stopfen halten nur über die Klemmung, kein Kleber nötig.
+  Magnet anzieht. Die Stopfen halten über die Klemmung, kein Kleber nötig.
+  Einmal eingerastet geht ein Magnet nur schwer wieder heraus, deshalb die Polung **vor** dem Eindrücken prüfen.
 
 Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stopfen.
 
@@ -139,6 +149,7 @@ Je Dock gibt es eine Druckplatte `Magnet_Stopfen_1_Dock.stl` mit allen acht Stop
 
 - Alle Teile sind ein geschlossener Körper, die STL-Netze sind fehlerfrei.
 - Keine Berührung mit Cowl v2, Backplate, Hotend und Eddy im angedockten Zustand.
+- Rastnasen (30.12.2026): eingerastete Magnete ohne Überschneidung, auf dem Weg nur an den Nasen Kontakt. Im Schichtvergleich mit dem Stand davor ist außerhalb der Taschen nichts verändert und es kommt kein nennenswerter Überhang dazu. Wie fest es einrastet, zeigt erst der Druck.
 - Alle Magnete liegen frei in ihren Taschen. Die Stopfen überschneiden das Teil nur mit den Quetschrippen.
 - Das Dock mit Haltewinkel lässt sich gerade von oben auf das Profil setzen, ohne Überschneidung.
 - Der Haltewinkel berührt weder Cowl, Backplate, Hotend noch Eddy. Die M3-Löcher liegen voll im Material.
@@ -182,3 +193,5 @@ Was bleibt: runde Löcher quer zur Druckrichtung (Magnetbohrungen 6,2 mm, Schrau
 Geprüft nach der Änderung: Körper gültig, ein Stück. Keine Überschneidung mit allen sechs Cowls, Backplate, Hotend, Eddy, Lüfter, Mounts, Profil und Haltewinkel. Magnete und ihre Einschubwege frei. Gewicht voll gerechnet: einteilig 69 g, mit hinterer Platte 78 g.
 
 **Nachtrag Zapfen am Haltewinkel:** Die Unterkante der beiden Passzapfen stand in Drucklage waagerecht 2,6 mm frei aus der Wand. Sie steigt jetzt von der Wand weg mit 45 Grad an. Je 0,2-mm-Schicht wächst der Zapfen höchstens 0,28 mm über die Schicht darunter hinaus (an der Kante, wo zwei Schrägen zusammenlaufen). Die Taschen im Dock sind unverändert.
+
+Rastnasen: `quellen/rast.py` baut sie in die fertigen STEP-Dateien von Variante C ein (nach `dock1.py`, `spf.py` und `fase.py` ausführen, nur einmal). `rast_naht.py` ergänzt dabei schmale Flächen, die beim Einlesen des STEP fehlen, `rast_aus.py` schreibt STEP, STL und Stopfen, `rast_pruef.py` und `rast_schicht.py` prüfen.
