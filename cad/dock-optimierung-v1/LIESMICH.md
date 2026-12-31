@@ -99,6 +99,7 @@ Beim einteiligen Dock (Variante C) waren die Umrisse der früheren Einzelteile n
 - **Rahmen:** zwei schmale Schlitze (0,06 mm, oben 0,5 mm) neben den Schenkeln geschlossen, vier Stellen, die 0,1 bis 0,2 mm überstanden, auf Rahmenhöhe gebracht.
 - **Bleibt:** der Absatz von 0,6 mm unter dem Fuß der Backplate. Er ist Platz für die Stellschrauben.
 - Geprüft: Körper gültig, ein Stück, keine Überschneidung mit Cowl T0 und T1, Backplate, Hotend-Mount und Haltewinkel. Sonst ist im Schichtvergleich nichts verändert. Alle Brückenbahnen liegen beidseitig auf. Skript: `quellen/guss.py`, nach `rast.py` ausführen.
+- **STEP-Dateien korrigiert:** Die ersten STEP-Dateien des neuen Stands (Commit c8bc2c2f) wurden beim Einlesen nicht als geschlossener Körper erkannt, Ursache war die Bettfase der Front. `quellen/front.py` baut die Fase als Polygonstufen neu auf (Abweichung höchstens 0,02 mm, nur an der Fase). Danach lesen CadQuery und SolidCraft jede Datei als einen gültigen Körper mit gleichem Volumen. Die STL-Dateien für den Druck waren in Ordnung und sind unverändert. Nach `guss.py` immer `front.py` ausführen und die STEP-Datei zur Kontrolle wieder einlesen.
 
 ## Magnete nachträglich einsetzen
 
