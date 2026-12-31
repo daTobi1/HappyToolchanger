@@ -1,6 +1,6 @@
 # Optimierung v3: Kabelführung und kürzere Schrauben
 
-Stand vom 30. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, gedruckt ist davon noch nichts.
+Stand vom 31. Dezember 2026. Alles ist am Rechner konstruiert und geprüft, gedruckt ist davon noch nichts.
 
 ![Explosionszeichnung](Explosion_v3.png)
 
@@ -110,9 +110,22 @@ Klemmt der Magnet zu fest oder zu locker, ist das unabhängig von der Stufe. Dan
 
 Nur auf dem PC, wegen der Größe nicht im Repo: `cad\optimiert\Voron350_Optimiert_v3.sc` und `Voron250_Optimiert_v3.sc`, dazu je eine STEP-Datei. Grundlage sind die Modelle mit Z-Spanner, die unverändert bleiben.
 
-- Getauscht an jedem Werkzeug: Cowl, Hotend-Mount, Orbiter-Mount, Backplate. Die neuen Teile sind orange und heißen `… optimiert (v3)`.
+Stand vom 31. Dezember 2026, an jedem Werkzeug eingebaut:
+
+- Cowl v3 ohne Leitbleche (Commit d5d46e3f), Hotend-Mount v3 und Orbiter-Mount v3.
+- Backplate v3 mit Magnet-Auflage, Stufe 2 (Commit 89c562e9), mit zwei Magneten 6x3 unten, einem in der Mitte und zwei Stopfen. Die beiden alten Stellschrauben und der alte Mittelmagnet sind entfernt.
+- Dock Variante C mit Rastnasen (Commit e41bd11d), am 350er mit hinterer Platte.
+- Z-Spanner wie bisher.
 - Die alte Backplate im Druckermodell war eine andere Fassung, bei der der Eddy-Sensor 1,5 mm tiefer saß. Der Sensor ist jetzt um 1,5 mm angehoben, wie bei der Backplate am Drucker.
+
+Die neuen Teile sind orange. Die Köpfe heißen `Druckkopf T… optimiert (v3)`, die Docks `Dock T… einteilig (mit Rastnasen)`.
+
+**Kollisionen**, in beiden Modellen gegen den ganzen Drucker geprüft: alle Cowls (T0 bis T3 am 250er, T0 bis T5 am 350er), dazu Mounts, Backplate und Magnete an T0 und T1 und die ersten beiden Docks. Mounts, Backplates und Docks der übrigen Werkzeuge sind dieselben Teile.
+
+- Gefunden wurden Berührungen an Anlageflächen, Schrauben und Gewindeeinsätze in ihren Löchern und eine Orbiter-Schraube in der Backplate (9 mm³). Schrauben und Orbiter-Schraube überschneiden sich mit der alten Backplate genauso.
+- Backplate und Shuttle überschneiden sich an der Auflage um rund 0,1 mm. Das ist Absicht: Im Modell sitzt der Kopf 0,2 mm tiefer, als die Auflage ihn am Drucker hält.
+- SolidCraft konnte einige Paare nicht berechnen. Spacer und Hotend gegen den Hotend-Mount (T1) sind deshalb mit CadQuery nachgerechnet, ohne Unterschied zum alten Mount. Offen ist Dock gegen Aluprofil. Außenmaße und Volumen des Docks sind praktisch gleich geblieben.
 
 ## Skripte
 
-`quellen/bau.py` erzeugt die Änderungen, `pruef.py` und `kab.py` prüfen, `leit_weg.py` (mit `kanalprofil.py`) entfernt Leitbleche und Leitstege aus den Cowls v3 von Commit d2d0b3af, `vergleich.py` und `sicht.py` vergleichen alt und neu, `fin.py` und `fertig.py` schreiben STEP und STL, `einbau.py` baut die Teile in die Druckermodelle ein.
+`quellen/bau.py` erzeugt die Änderungen, `pruef.py` und `kab.py` prüfen, `leit_weg.py` (mit `kanalprofil.py`) entfernt Leitbleche und Leitstege aus den Cowls v3 von Commit d2d0b3af, `vergleich.py` und `sicht.py` vergleichen alt und neu, `fin.py` und `fertig.py` schreiben STEP und STL, `kopf_backplate.py` und `kopf.py` setzen je Werkzeug einen Kopf zusammen, `einbau.py` baut Köpfe und Docks in die Druckermodelle ein.

@@ -4,7 +4,7 @@ F=lambda n:stl(S+'f/'+n+'.stl')
 # n, Netz, Versatz (x,y,z), Farbe BGR
 P=[('Cowl v3',F('Cowl_v3_T1'),(0,-75,0),(30,130,245)),('Luefter 3010',stl('t1/Luefter_3010'),(0,-38,0),(90,90,90)),('Hotend',stl('t1/Hotend_X1C'),(0,0,-38),(170,170,175)),
 ('Hotend-Mount v3',F('Hotend_Mount_v3_T1-T5'),(0,0,0),(40,170,250)),('Orbiter-Mount v3',F('Orbiter_Mount_v3_T1-T5'),(0,0,32),(60,110,225)),
-('Spacer 5 mm',stl('t1/Distanzplatte_5_mm'),(0,28,0),(160,160,160)),('Backplate v3',F('Backplate_v3'),(0,62,0),(30,130,245)),('Eddy-Sensor',stl('t1/Eddysensor'),(0,62,-32),(90,140,70))]
+('Spacer 5 mm',stl('t1/Distanzplatte_5_mm'),(0,28,0),(160,160,160)),('Backplate v3',F('Backplate_mag'),(0,62,0),(30,130,245)),('Eddy-Sensor',stl('t1/Eddysensor'),(0,62,-32),(90,140,70))]
 def zeichne(d,sc,ex):
     d=np.array(d,float); d/=np.linalg.norm(d); r=np.cross((0,0,1),d); r/=np.linalg.norm(r); w=np.cross(d,r); lt=d*.6+w*.65+r*-.35; lt/=np.linalg.norm(lt)
     V=[(n,T+np.array(o)*ex,c) for n,T,o,c in P]; A=np.concatenate([t.reshape(-1,3) for _,t,_ in V]); x0,x1=(A@r).min()-4,(A@r).max()+4; y0,y1=(A@w).min()-4,(A@w).max()+4
