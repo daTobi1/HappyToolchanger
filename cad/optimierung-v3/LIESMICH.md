@@ -114,17 +114,17 @@ Stand vom 31. Dezember 2026, an jedem Werkzeug eingebaut:
 
 - Cowl v3 ohne Leitbleche (Commit d5d46e3f), Hotend-Mount v3 und Orbiter-Mount v3.
 - Backplate v3 mit Magnet-Auflage, Stufe 2 (Commit 89c562e9), mit zwei Magneten 6x3 unten, einem in der Mitte und zwei Stopfen. Die beiden alten Stellschrauben und der alte Mittelmagnet sind entfernt.
-- Dock Variante C mit Rastnasen (Commit e41bd11d), am 350er mit hinterer Platte.
+- Dock Variante C aus einem Guss, Rastnasen im Rahmen nur noch hinten (Stand 31. Dezember 2026, Commit c8bc2c2f mit korrigierter STEP-Datei), am 350er mit hinterer Platte. Die vier Magnete im Rahmen sitzen 0,2 mm tiefer, passend zu den neuen Taschen.
 - Z-Spanner wie bisher.
 - Die alte Backplate im Druckermodell war eine andere Fassung, bei der der Eddy-Sensor 1,5 mm tiefer saß. Der Sensor ist jetzt um 1,5 mm angehoben, wie bei der Backplate am Drucker.
 
 Die neuen Teile sind orange. Die Köpfe heißen `Druckkopf T… optimiert (v3)`, die Docks `Dock T… einteilig (mit Rastnasen)`.
 
-**Kollisionen**, in beiden Modellen gegen den ganzen Drucker geprüft: alle Cowls (T0 bis T3 am 250er, T0 bis T5 am 350er), dazu Mounts, Backplate und Magnete an T0 und T1 und die ersten beiden Docks. Mounts, Backplates und Docks der übrigen Werkzeuge sind dieselben Teile.
+**Kollisionen**, in beiden Modellen gegen den ganzen Drucker geprüft: alle Cowls (T0 bis T3 am 250er, T0 bis T5 am 350er), dazu alle Docks sowie Mounts, Backplate und Magnete an T0 und T1. Mounts und Backplates der übrigen Werkzeuge sind dieselben Teile.
 
 - Gefunden wurden Berührungen an Anlageflächen, Schrauben und Gewindeeinsätze in ihren Löchern und eine Orbiter-Schraube in der Backplate (9 mm³). Schrauben und Orbiter-Schraube überschneiden sich mit der alten Backplate genauso.
 - Backplate und Shuttle überschneiden sich an der Auflage um rund 0,1 mm. Das ist Absicht: Im Modell sitzt der Kopf 0,2 mm tiefer, als die Auflage ihn am Drucker hält.
-- SolidCraft konnte einige Paare nicht berechnen. Spacer und Hotend gegen den Hotend-Mount (T1) sind deshalb mit CadQuery nachgerechnet, ohne Unterschied zum alten Mount. Offen ist Dock gegen Aluprofil. Außenmaße und Volumen des Docks sind praktisch gleich geblieben.
+- SolidCraft konnte einige Paare nicht berechnen. Spacer und Hotend gegen den Hotend-Mount (T1) sind deshalb mit CadQuery nachgerechnet, ohne Unterschied zum alten Mount. Die neuen Docks konnte es gegen alle Nachbarteile rechnen, auch gegen das Aluprofil, ohne Überschneidung. Nur Dock T4 gegen T5 am 350er blieb wegen der Rechenzeit offen, die anderen Nachbardocks haben denselben Abstand und berühren sich nicht.
 
 ## Skripte
 

@@ -16,5 +16,7 @@ for o in [o for o in O if C.get(o['component'],'').startswith('Dock T')]:
     S+=[{'command':'component.activate','params':{'component':k}},{'command':'file.insert_step','params':{'path':H+f+'.step','link':False,'flatten':True,'name':N[-1],'matrix':[1,0,0,t[0],0,1,0,t[1],0,0,1,t[2]]}}]
 S.append({'command':'appearance.assign','params':{'components':N,'color':'#f28c1a'}})
 T=R+f'optimiert/Voron{p}_Optimiert_v3'
+M=[f'Magnete 6x3 ({8*i+j})' for i in range(len(N)) for j in(5,6,7,8)]   # die vier Magnete im Dockrahmen sitzen seit 4d9ad021 0,2 mm tiefer
+S+=[{'command':'component.activate','params':{'component':0}},{'command':'solid.move','params':{'bodies':M,'translate':[0,-.2,0],'name':'Magnete im Dockrahmen 0,2 mm tiefer'}}]
 S+=[{'command':'component.activate','params':{'component':0}},{'command':'file.save_as','params':{'path':T+'.sc','overwrite':True}},{'command':'document.inspect','params':{'bodies':'names','timeline':'summary','joints':'summary','sketches':False}},{'command':'file.export_step','params':{'path':T+'.step'}}]
 json.dump(S,open(out,'w',encoding='utf-8'),indent=1); print(p,len(weg),len(S))
