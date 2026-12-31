@@ -1,4 +1,4 @@
-"""STEP/STL der Docks mit Rastnasen, Stopfenplatte und Zusammenbau schreiben. Aufruf: python aus.py dock <brep> <Name> | stopfen | komplett <Dock_Variante_C_komplett.step> [Verschiebung y der Rahmenmagnete, einmalig -0.2]"""
+"""STEP/STL der Docks mit Rastnasen, Stopfenplatte und Zusammenbau schreiben. Aufruf: python aus.py dock <brep> <Name> <Ordner> | stopfen | komplett <Dock_Variante_C_komplett.step> [Verschiebung y der Rahmenmagnete, einmalig -0.2]"""
 import cadquery as cq,sys,numpy as np
 from netz import dicht,vol,schreib   # netz.py und v.py liegen in ../../optimierung-v3/quellen
 from rast import stopfen_rund,V
@@ -10,7 +10,7 @@ kipp=lambda T:np.stack([T[...,0],-T[...,2],T[...,1]],-1)
 def zu(U,n):
     T,a,b,k=dicht(U); print(n,'offene Kanten',a,'->',b,'Volumen %.1f'%vol(T),flush=True); return T
 if sys.argv[1]=='dock':
-    s=cq.Shape.importBrep(sys.argv[2]); n=sys.argv[3]; cq.exporters.export(cq.Workplane(obj=s),'neu/'+n+'.step'); T=zu(bett(kipp(netz(s))),n); schreib(T,'neu/'+n+'.stl'); q=T.reshape(-1,3); print((q.max(0)-q.min(0)).round(2),'CAD %.1f'%s.Volume())
+    s=cq.Shape.importBrep(sys.argv[2]); n=sys.argv[3]; cq.exporters.export(cq.Workplane(obj=s),sys.argv[4]+'/'+n+'.step'); T=zu(bett(kipp(netz(s))),n); schreib(T,sys.argv[4]+'/'+n+'.stl'); q=T.reshape(-1,3); print((q.max(0)-q.min(0)).round(2),'CAD %.1f'%s.Volume())
 S=lambda n:cq.importers.importStep('Magnet_Stopfen_%s.step'%n).val()
 if sys.argv[1]=='stopfen':
     r=stopfen_rund(); print('rund',r.isValid(),round(r.Volume(),1)); cq.exporters.export(cq.Workplane(obj=r),'neu/Magnet_Stopfen_rund.step')
@@ -22,7 +22,7 @@ if sys.argv[1]=='komplett':
     a=cq.Assembly.importStep(sys.argv[2]); n=cq.Assembly(name='Dock_Variante_C'); r=stopfen_rund()
     for s,k,l,c in a:
         k=k.split('/')[-1]; g=s.moved(l)
-        if k=='Teil 0': g=cq.Shape.importBrep('eins.brep')
+        if k=='Teil 0': g=cq.Shape.importBrep('ge.brep')
         elif k in('Teil 3','Teil 5','Teil 7','Teil 9'): b=g.BoundingBox(); g=r.translate(V(round((-19.69 if b.xmin<0 else 19.69),2),-52.99 if b.ymin<-40 else -20.39,b.zmin))
         b=g.BoundingBox()
         if len(sys.argv)>3 and b.ymin>-60.5 and b.ymax<-56: g=g.translate(V(0,float(sys.argv[3]),0))   # Magnete und Stopfen im Rahmen mitverschieben

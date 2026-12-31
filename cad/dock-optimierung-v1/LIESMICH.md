@@ -88,6 +88,18 @@ Einstellen: Druckkopf ins Dock setzen, beide Schrauben von unten eindrehen, bis 
 und der Kopf rechtwinklig steht. Mit links und rechts lässt sich auch seitliches Kippen ausgleichen. Die
 Lippe hinten an der Platte bleibt und hält den Fuß gegen Zurückrutschen.
 
+## Wie aus einem Guss (31.12.2026)
+
+Beim einteiligen Dock (Variante C) waren die Umrisse der früheren Einzelteile noch zu sehen. Sie sind entfernt, oben vorher, unten neu:
+
+![Dock aus einem Guss](Dock_aus_einem_Guss.png)
+
+- **Front:** keine Rillen mehr zwischen Rahmen, Unterteil und Quersteg. Die Bettfase (0,4 mm) läuft nur noch um den Umriss und die zwei Fenster.
+- **Spacer:** Rille hinten gefüllt, vordere Rundungen des Unterteils bis oben weitergeführt (vorher 0,3 mm Absatz), Umrisse der alten Langlöcher weg.
+- **Rahmen:** zwei schmale Schlitze (0,06 mm, oben 0,5 mm) neben den Schenkeln geschlossen, vier Stellen, die 0,1 bis 0,2 mm überstanden, auf Rahmenhöhe gebracht.
+- **Bleibt:** der Absatz von 0,6 mm unter dem Fuß der Backplate. Er ist Platz für die Stellschrauben.
+- Geprüft: Körper gültig, ein Stück, keine Überschneidung mit Cowl T0 und T1, Backplate, Hotend-Mount und Haltewinkel. Sonst ist im Schichtvergleich nichts verändert. Alle Brückenbahnen liegen beidseitig auf. Skript: `quellen/guss.py`, nach `rast.py` ausführen.
+
 ## Magnete nachträglich einsetzen
 
 Alle acht Magnete (6x3 mm) je Dock werden nach dem Druck eingeschoben, kein Druckstopp mehr.

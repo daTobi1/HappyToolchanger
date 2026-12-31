@@ -1,6 +1,6 @@
 # 3mf mit genau den Einstellungen aus dem gedruckten G-Code bauen und mit OrcaSlicer (nur Datei, nichts an den Drucker) slicen: sl.py <stl> <name> [schluessel=wert]
 import sys,json,re,zipfile,subprocess,os,numpy as np,time
-stl,name=sys.argv[1:3]; G=os.environ.get('GC','D:/Claude Code/HappyToolchanger/cad/gcode/Dock_mit_Spacer_Rastnasen_und_Haltewinkel_ABS_350er_T0_255C_ohneBrim.gcode')
+stl,name=sys.argv[1:3]; G=os.environ.get('GC','D:/Claude Code/HappyToolchanger/cad/gcode/Magnettaschen_Probestueck_Dock_ABS_350er_T0_255C_ohneBrim.gcode')
 t=open(G,encoding='utf-8',errors='ignore').read(); c=t[t.rindex('; CONFIG_BLOCK_START'):]; K=dict(re.findall(r'^; (\w+) = ?(.*)$',c,re.M))
 K.update(a.split('=',1) for a in sys.argv[3:]); K.update({'from':'project','name':'project_settings','version':'2.5.4.0'})
 b=open(stl,'rb').read(); n=int(np.frombuffer(b,'<u4',1,80)[0]); T=np.frombuffer(b,np.dtype([('n','<f4',3),('v','<f4',(3,3)),('a','<u2')]),n,84)['v']; v,i=np.unique(T.reshape(-1,3).round(5),axis=0,return_inverse=True); i=i.reshape(-1,3)
