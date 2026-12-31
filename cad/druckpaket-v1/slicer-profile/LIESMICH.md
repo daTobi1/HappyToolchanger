@@ -35,7 +35,7 @@ Für alle: Schicht 0,2 mm, 5 Deck- und Bodenschichten, 40 % Gyroid, ohne Stütze
 | Schwerpunkt | Kanäle und Magnettaschen ohne Stützen | wenig Verzug | Maßhaltigkeit der Quetschrippen | Festigkeit und Führungsspiel |
 
 - Beim Z-Spanner sind es 6 statt der 4 Wände aus der Druckliste, weil der Riemen dauerhaft zieht. Außerdem 6 Deck- und Bodenschichten.
-- Die hängenden Senkungen für Schrauben werden bei HT 2 und HT 4 erst überbrückt (Orca: Brücken für Senkbohrungen, teilweise).
+- Die hängenden Senkungen für Schrauben werden bei HT 4 erst überbrückt (Orca: Brücken für Senkbohrungen, teilweise). Bei HT 2 ist das aus: Es ließ am 31.12.2026 in der Decke der Magnettaschen einen Streifen weg.
 - Düse 265 °C, Bett 110 °C (Texturplatte 105 °C), Fluss 0,95 und 20 mm³/s stammen aus dem vorhandenen Profil „SUNLU ABS - Weiß“. Die Betttemperatur ist für jeden Plattentyp gesetzt.
 - Für Cowl und Stopfen (`SUNLU ABS HT-Cowl`, mit Lüfter) und für Dock und Haltewinkel (`SUNLU ABS HT-Dock`, Lüfter nur an Brücken) gelten die am 28.12.2026 am Cowl erprobten Werte: Düse 255 °C, Bett 105 °C, 1 mm Rückzug, davon 70 % vor dem Wischen, Z-Hop 0,2 mm. Das zieht weniger Fäden in den Fenstern des Ringkanals.
 - Pressure Advance kommt aus der Klipper-Config des jeweiligen Tools.

@@ -328,7 +328,7 @@
         "10",
         "10"
     ],
-    "counterbore_hole_bridging": "partiallybridge",
+    "counterbore_hole_bridging": "none",
     "outer_wall_speed": [
         "80",
         "80",

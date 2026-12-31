@@ -88,7 +88,9 @@ PROZESSE = {
     },
     # Grosse Auflage, Verzug ist hier das Hauptproblem
     "HT 2 Dock + Haltewinkel": {
-        "counterbore_hole_bridging": "partiallybridge",
+        # Nicht "partiallybridge": laesst in der ersten Deckenschicht der Magnettaschen
+        # einen Streifen weg, Loecher im Druck vom 31.12.2026
+        "counterbore_hole_bridging": "none",
         "outer_wall_speed": "80",
         "inner_wall_speed": "120",
         "internal_solid_infill_speed": "130",
