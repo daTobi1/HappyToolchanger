@@ -101,6 +101,17 @@ Beim einteiligen Dock (Variante C) waren die Umrisse der früheren Einzelteile n
 - Geprüft: Körper gültig, ein Stück, keine Überschneidung mit Cowl T0 und T1, Backplate, Hotend-Mount und Haltewinkel. Sonst ist im Schichtvergleich nichts verändert. Alle Brückenbahnen liegen beidseitig auf. Skript: `quellen/guss.py`, nach `rast.py` ausführen.
 - **STEP-Dateien korrigiert:** Die ersten STEP-Dateien des neuen Stands (Commit c8bc2c2f) wurden beim Einlesen nicht als geschlossener Körper erkannt, Ursache war die Bettfase der Front. `quellen/front.py` baut die Fase als Polygonstufen neu auf (Abweichung höchstens 0,02 mm, nur an der Fase). Danach lesen CadQuery und SolidCraft jede Datei als einen gültigen Körper mit gleichem Volumen. Die STL-Dateien für den Druck waren in Ordnung und sind unverändert. Nach `guss.py` immer `front.py` ausführen und die STEP-Datei zur Kontrolle wieder einlesen.
 
+## Magnettaschen ganz geschlossen (31.12.2026, nachmittags)
+
+Beim Druck des Stands c8bc2c2f waren die Decken der zwei inneren Taschen im Rahmen noch nicht ganz zu. Die Schräge am mittleren Fenster lief nach oben auseinander und schnitt ab 12,6 mm Druckhöhe in die Taschenwand und in die Decke. In der ersten Deckenschicht ließ der Slicer dort einen Streifen von 2 mm weg:
+
+![Decke geschlossen](Magnettaschen_Decke_geschlossen.png)
+
+- Das Fenster geht ab 11 mm Druckhöhe jetzt senkrecht nach oben, Wand und Decke sind geschlossen (350er und 250er). Die Front ist unverändert.
+- Das Werkzeug braucht dort keinen Platz: Die Füllung endet bündig mit der Rahmenfläche, der vorderste Punkt von Cowl, Backplate, Hotend- und Orbiter-Mount liegt 1 mm dahinter.
+- Geprüft mit `quellen/deckung.py`: vergleicht den Querschnitt je Schicht mit den Druckbahnen und findet fehlende Bahnen. Der gedruckte Stand zeigt genau die zwei Löcher, der neue keins, auch nicht mit „Brücken für Senkbohrungen: teilweise“. `bruecken_pruef.py` sieht nur Bahnenden, keine fehlenden Bahnen.
+- Reihenfolge der Skripte: `rast.py`, `guss.py`, `front.py`, `fenster.py`.
+
 ## Magnete nachträglich einsetzen
 
 Alle acht Magnete (6x3 mm) je Dock werden nach dem Druck eingeschoben, kein Druckstopp mehr.

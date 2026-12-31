@@ -22,7 +22,7 @@ if sys.argv[1]=='komplett':
     a=cq.Assembly.importStep(sys.argv[2]); n=cq.Assembly(name='Dock_Variante_C'); r=stopfen_rund()
     for s,k,l,c in a:
         k=k.split('/')[-1]; g=s.moved(l)
-        if k=='Teil 0': g=cq.Shape.importBrep('ge.brep')
+        if k=='Teil 0': g=cq.Shape.importBrep('fe.brep')
         elif k in('Teil 3','Teil 5','Teil 7','Teil 9'): b=g.BoundingBox(); g=r.translate(V(round((-19.69 if b.xmin<0 else 19.69),2),-52.99 if b.ymin<-40 else -20.39,b.zmin))
         b=g.BoundingBox()
         if len(sys.argv)>3 and b.ymin>-60.5 and b.ymax<-56: g=g.translate(V(0,float(sys.argv[3]),0))   # Magnete und Stopfen im Rahmen mitverschieben
