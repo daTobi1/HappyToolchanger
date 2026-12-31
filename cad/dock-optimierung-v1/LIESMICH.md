@@ -99,6 +99,15 @@ Alle Taschen sind jetzt 6,15 mm breit (die zwei unten im Rahmen waren 6,10 mm). 
 
 ![Rastnasen](Dock_Rastnasen.png)
 
+**Korrektur vom 31.12.2026 nach dem ersten Druck (350er, ABS):** Die Decke über den vier Taschen im Rahmen war ausgefranst, an den zwei Taschen am Übergang zum Unterteil aufgerissen. Grund: Die Nasen reichten bis an die Decke, deshalb legte der Slicer die Brücke dort schräg und ein Teil der Bahnen endete in der Luft. Außerdem war die Decke nur zwei Schichten dick (0,4 mm).
+
+- Die Nasen im Rahmen sitzen jetzt nur noch im hinteren Teil der Tasche (2,2 mm hoch, in Drucklage unten) und enden 1,1 mm unter der Decke.
+- Die Decke ist 0,6 mm dick, das sind drei Schichten. Tasche, Magnet und Stopfen sitzen dafür 0,2 mm tiefer. Das kostet gerechnet grob 12 % Haltekraft an diesen vier Magneten.
+- Geprüft im Slicer mit den Einstellungen des Drucks: alle Brückenbahnen gehen gerade von Wand zu Wand (`Dock_Taschendecke.png`). Gedruckt ist der neue Stand noch nicht.
+- **Zuerst `variante-C/Magnettaschen_Probestueck_Dock.stl` drucken** (rund 19 Minuten, 5 g, Profil HT 2 Dock): linke Rahmenhälfte mit beiden Taschenarten. Das Loch in der Mitte muss bleiben, sonst legt Orca die Decke anders als im ganzen Dock.
+
+![Decke der Magnettaschen](Dock_Taschendecke.png)
+
 Links Rahmen (Magnet rot, Stopfen grün), rechts Unterteil. Der runde Stopfen ist vorn dünner, damit er an den Nasen vorbeigeht.
 **Zum neuen Dock C die neuen Stopfen drucken.** Die neuen runden Stopfen passen auch in Docks ohne Nasen.
 

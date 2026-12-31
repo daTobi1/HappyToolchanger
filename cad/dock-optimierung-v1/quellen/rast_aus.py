@@ -1,4 +1,4 @@
-"""STEP/STL der Docks mit Rastnasen, Stopfenplatte und Zusammenbau schreiben. Aufruf: python aus.py dock <brep> <Name> | stopfen | komplett"""
+"""STEP/STL der Docks mit Rastnasen, Stopfenplatte und Zusammenbau schreiben. Aufruf: python aus.py dock <brep> <Name> | stopfen | komplett <Dock_Variante_C_komplett.step> [Verschiebung y der Rahmenmagnete, einmalig -0.2]"""
 import cadquery as cq,sys,numpy as np
 from netz import dicht,vol,schreib   # netz.py und v.py liegen in ../../optimierung-v3/quellen
 from rast import stopfen_rund,V
@@ -24,6 +24,8 @@ if sys.argv[1]=='komplett':
         k=k.split('/')[-1]; g=s.moved(l)
         if k=='Teil 0': g=cq.Shape.importBrep('eins.brep')
         elif k in('Teil 3','Teil 5','Teil 7','Teil 9'): b=g.BoundingBox(); g=r.translate(V(round((-19.69 if b.xmin<0 else 19.69),2),-52.99 if b.ymin<-40 else -20.39,b.zmin))
+        b=g.BoundingBox()
+        if len(sys.argv)>3 and b.ymin>-60.5 and b.ymax<-56: g=g.translate(V(0,float(sys.argv[3]),0))   # Magnete und Stopfen im Rahmen mitverschieben
         n.add(cq.Workplane(obj=g),name=k,color=c)
     n.export('neu/Dock_Variante_C_komplett.step')
     for s,k,l,c in n: b=s.moved(l).BoundingBox(); print(k,round(s.Volume(),1),[round(v,1) for v in(b.xmin,b.xmax,b.ymin,b.ymax,b.zmin,b.zmax)])

@@ -74,6 +74,8 @@ Die Schrauben am Druckkopf bleiben die heutigen.
 
 ## Stand der Dock-Dateien
 
+**31.12.2026: Dock C, Magnettaschen im Rahmen geändert.** Beim ersten Druck war die Decke der Taschen aufgerissen. Nasen jetzt nur hinten, Decke drei statt zwei Schichten. Nur diesen Stand drucken, ältere G-Codes mit „Rastnasen“ im Namen nicht mehr verwenden. Vorher `dock/Magnettaschen_Probestueck_Dock` drucken (19 min, 5 g, HT 2 Dock) und Magnet samt Stopfen einsetzen.
+
 **30.12.2026: Dock C mit Rastnasen für die Magnete.** Dock und Stopfen zusammen aus diesem Stand drucken. Schon gedruckte Docks ohne Nasen bleiben verwendbar, dort halten die Stopfen die Magnete. Vorher erzeugter G-Code enthält die Nasen noch nicht.
 
 Seit dem 26.12. abends: Langlöcher, alte Schraubenbohrungen und offene Kanäle im Dock geschlossen, kein Überhang über 45 Grad mehr, Passzapfen steiler. Dock und Haltewinkel nur zusammen aus diesem Stand drucken. Einzelheiten in `../dock-optimierung-v1/LIESMICH.md`.
